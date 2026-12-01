@@ -17,9 +17,9 @@ namespace Aikido.Zen.Core.Models
         OutboundConnectionBlocked,
     }
 
-    public static class AttackKindExtensions
+    internal static class AttackKindExtensions
     {
-        public static string ToJsonName(this AttackKind kind)
+        internal static string ToJsonName(this AttackKind kind)
         {
             switch (kind)
             {
@@ -43,7 +43,7 @@ namespace Aikido.Zen.Core.Models
             }
         }
 
-        public static string ToHumanName(this AttackKind kind)
+        internal static string ToHumanName(this AttackKind kind)
         {
             switch (kind)
             {

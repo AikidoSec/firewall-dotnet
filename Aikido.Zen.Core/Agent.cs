@@ -788,11 +788,13 @@ namespace Aikido.Zen.Core
             }
         }
 
-        public class QueuedItem
+        internal class QueuedItem
         {
-            public string Token { get; set; }
-            public IEvent Event { get; set; }
-            public Action<IEvent, APIResponse> Callback { get; set; }
+            internal QueuedItem() { }
+
+            internal string Token { get; set; }
+            internal IEvent Event { get; set; }
+            internal Action<IEvent, APIResponse> Callback { get; set; }
         }
 
         public class ScheduledItem

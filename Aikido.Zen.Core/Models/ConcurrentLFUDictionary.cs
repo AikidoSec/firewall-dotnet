@@ -15,7 +15,7 @@ namespace Aikido.Zen.Core.Models
     /// </summary>
     /// <typeparam name="K">The type of the keys in the dictionary.</typeparam>
     /// <typeparam name="V">The type of the values in the dictionary, which must inherit from <see cref="HitCount"/>.</typeparam>
-    public class ConcurrentLFUDictionary<K, V> where V : HitCount
+    internal class ConcurrentLFUDictionary<K, V> where V : HitCount
     {
         private readonly ConcurrentDictionary<K, V> _dictionary;
         private readonly int _maxItems;
@@ -24,7 +24,7 @@ namespace Aikido.Zen.Core.Models
         /// <summary>
         /// Gets the current number of items in the dictionary.
         /// </summary>
-        public int Size => _dictionary.Count; // Use Count for ConcurrentDictionary
+        internal int Size => _dictionary.Count; // Use Count for ConcurrentDictionary
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ConcurrentLFUDictionary{K, V}"/> class
@@ -32,7 +32,7 @@ namespace Aikido.Zen.Core.Models
         /// </summary>
         /// <param name="maxItems">The maximum number of items the dictionary can hold.</param>
         /// <exception cref="ArgumentException">Thrown if maxItems is less than or equal to zero.</exception>
-        public ConcurrentLFUDictionary(int maxItems)
+        internal ConcurrentLFUDictionary(int maxItems)
         {
             if (maxItems <= 0)
             {
@@ -50,7 +50,7 @@ namespace Aikido.Zen.Core.Models
         /// <param name="key">The key of the item to retrieve.</param>
         /// <param name="value">When this method returns, contains the value associated with the specified key, if found; otherwise, the default value.</param>
         /// <returns>true if the key was found in the dictionary; otherwise, false.</returns>
-        public bool TryGet(K key, out V value)
+        internal bool TryGet(K key, out V value)
         {
             // Does not increment hits on simple read access
             return _dictionary.TryGetValue(key, out value);
@@ -65,7 +65,7 @@ namespace Aikido.Zen.Core.Models
         /// <param name="key">The key of the item to add or update.</param>
         /// <param name="value">The value to associate with the key.</param>
         /// <returns>The value added or updated.</returns>
-        public V AddOrUpdate(K key, V value)
+        internal V AddOrUpdate(K key, V value)
         {
             _evictionLock.EnterWriteLock();
             try
@@ -97,7 +97,7 @@ namespace Aikido.Zen.Core.Models
         /// </summary>
         /// <param name="key">The key of the item to remove.</param>
         /// <returns>true if the item was successfully removed; otherwise, false.</returns>
-        public bool Delete(K key)
+        internal bool Delete(K key)
         {
             // ConcurrentDictionary.TryRemove is thread-safe for single operations.
             return _dictionary.TryRemove(key, out _);
@@ -106,7 +106,7 @@ namespace Aikido.Zen.Core.Models
         /// <summary>
         /// Removes all items from the dictionary.
         /// </summary>
-        public void Clear()
+        internal void Clear()
         {
             // ConcurrentDictionary.Clear is thread-safe.
             _dictionary.Clear();
@@ -116,7 +116,7 @@ namespace Aikido.Zen.Core.Models
         /// Gets the keys currently present in the dictionary.
         /// </summary>
         /// <returns>An enumerable collection of the keys.</returns>
-        public IEnumerable<K> GetKeys()
+        internal IEnumerable<K> GetKeys()
         {
             return _dictionary.Keys;
         }
@@ -125,7 +125,7 @@ namespace Aikido.Zen.Core.Models
         /// Gets the values currently present in the dictionary.
         /// </summary>
         /// <returns>An enumerable collection of the values.</returns>
-        public IEnumerable<V> GetValues()
+        internal IEnumerable<V> GetValues()
         {
             return _dictionary.Values;
         }

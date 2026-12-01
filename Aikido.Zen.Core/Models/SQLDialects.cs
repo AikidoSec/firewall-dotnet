@@ -10,9 +10,9 @@ namespace Aikido.Zen.Core.Models
         PostgreSQL
     }
 
-    public static class SQLDialectExtensions 
+    internal static class SQLDialectExtensions
     {
-        public static string ToHumanName(this SQLDialect dialect)
+        internal static string ToHumanName(this SQLDialect dialect)
         {
             switch (dialect)
             {
@@ -29,7 +29,7 @@ namespace Aikido.Zen.Core.Models
             }
         }
 
-        public static int ToRustDialectInt(this SQLDialect dialect)
+        internal static int ToRustDialectInt(this SQLDialect dialect)
         {
             // Reference : https://github.com/AikidoSec/zen-internals/blob/main/src/sql_injection/helpers/select_dialect_based_on_enum.rs
             switch (dialect)
@@ -47,7 +47,7 @@ namespace Aikido.Zen.Core.Models
             }
         }
 
-        public static SQLDialect ToSQLDialect(this int dialect)
+        internal static SQLDialect ToSQLDialect(this int dialect)
         {
             switch (dialect)
             {

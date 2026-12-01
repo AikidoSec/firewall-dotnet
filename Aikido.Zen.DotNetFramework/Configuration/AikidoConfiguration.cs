@@ -5,9 +5,9 @@ using System.Configuration;
 
 namespace Aikido.Zen.DotNetFramework.Configuration
 {
-	public class AikidoConfiguration
+	internal static class AikidoConfiguration
 	{
-		public static AikidoOptions Options  {
+		internal static AikidoOptions Options  {
 			get {
                 Init();
                 return

@@ -12,7 +12,7 @@ namespace Aikido.Zen.Core.Models
     /// </summary>
     /// <typeparam name="K">The type of the keys in the cache.</typeparam>
     /// <typeparam name="V">The type of the values in the cache.</typeparam>
-    public class LRUCache<K, V>
+    internal class LRUCache<K, V>
     {
         private readonly int maxCapacity;
         private readonly int ttlInMs;
@@ -20,14 +20,14 @@ namespace Aikido.Zen.Core.Models
         private readonly LinkedList<CacheItem> lruList;
         private readonly ReaderWriterLockSlim cacheLock = new ReaderWriterLockSlim();
 
-        public long Size => cacheMap.Count;
+        internal long Size => cacheMap.Count;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="LRUCache{K, V}"/> class with the specified capacity and TTL.
         /// </summary>
         /// <param name="capacity">The maximum number of items that can be held in the cache.</param>
         /// <param name="ttlInMs">The time-to-live in milliseconds for cache items. Use 0 for no expiration.</param>
-        public LRUCache(int capacity, int ttlInMs = 0)
+        internal LRUCache(int capacity, int ttlInMs = 0)
         {
             if (capacity <= 0)
             {
@@ -51,7 +51,7 @@ namespace Aikido.Zen.Core.Models
         /// <param name="key">The key of the item to retrieve.</param>
         /// <param name="value">When this method returns, contains the value associated with the specified key, if found; otherwise, the default value.</param>
         /// <returns>true if the key was found in the cache; otherwise, false.</returns>
-        public bool TryGetValue(K key, out V value)
+        internal bool TryGetValue(K key, out V value)
         {
             value = default;
             cacheLock.EnterUpgradeableReadLock();
@@ -101,7 +101,7 @@ namespace Aikido.Zen.Core.Models
         /// </summary>
         /// <param name="key">The key of the item to add.</param>
         /// <param name="value">The value of the item to add.</param>
-        public void Set(K key, V value)
+        internal void Set(K key, V value)
         {
             cacheLock.EnterWriteLock();
             try
@@ -143,7 +143,7 @@ namespace Aikido.Zen.Core.Models
         /// Removes the item with the specified key from the cache.
         /// </summary>
         /// <param name="key"></param>
-        public void Delete(K key)
+        internal void Delete(K key)
         {
             cacheLock.EnterWriteLock();
             try
@@ -162,7 +162,7 @@ namespace Aikido.Zen.Core.Models
         /// <summary>
         /// Clears the cache.
         /// </summary>
-        public void Clear()
+        internal void Clear()
         {
             cacheMap.Clear();
             lruList.Clear();
@@ -172,7 +172,7 @@ namespace Aikido.Zen.Core.Models
         /// Gets the keys of the cache.
         /// </summary>
         /// <returns>The keys of the cache.</returns>
-        public IEnumerable<K> GetKeys()
+        internal IEnumerable<K> GetKeys()
         {
             return cacheMap.Keys;
         }
