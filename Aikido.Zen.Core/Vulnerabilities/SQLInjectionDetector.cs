@@ -12,7 +12,7 @@ namespace Aikido.Zen.Core.Vulnerabilities
     /// <summary>
     /// Detector for SQL injection vulnerabilities in query strings
     /// </summary>
-    public class SQLInjectionDetector
+    internal static class SQLInjectionDetector
     {
         /// <summary>
         /// Detects potential SQL injection vulnerabilities in a query string
@@ -22,12 +22,12 @@ namespace Aikido.Zen.Core.Vulnerabilities
         /// <param name="userInput">The user input to check for injection attempts</param>
         /// <param name="dialect">The SQL dialect identifier</param>
         /// <returns>True if SQL injection is detected, false otherwise</returns>
-        public static bool IsSQLInjection(string query, string userInput, SQLDialect dialect)
+        internal static bool IsSQLInjection(string query, string userInput, SQLDialect dialect)
         {
             return DetectSQLInjection(query, userInput, dialect) == SQLInjectionDetectionResult.Detected;
         }
 
-        public static SQLInjectionDetectionResult DetectSQLInjection(string query, string userInput, SQLDialect dialect)
+        internal static SQLInjectionDetectionResult DetectSQLInjection(string query, string userInput, SQLDialect dialect)
         {
             query = query?.ToLower();
             userInput = userInput?.ToLower().Trim();

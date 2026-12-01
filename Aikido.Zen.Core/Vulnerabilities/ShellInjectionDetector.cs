@@ -10,7 +10,7 @@ namespace Aikido.Zen.Core.Vulnerabilities
     /// <summary>
     /// Detector for shell injection vulnerabilities in command strings
     /// </summary>
-    public class ShellInjectionDetector
+    internal static class ShellInjectionDetector
     {
         private static readonly string[] pathPrefixes = { "/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/", "/usr/local/bin/", "/usr/local/sbin/" };
         private static readonly char[] separators = { ' ', '\t', '\n', ';', '&', '|', '(', ')', '<', '>', '\r', '\f' };
@@ -31,7 +31,7 @@ namespace Aikido.Zen.Core.Vulnerabilities
         /// <param name="command">The shell command to analyze</param>
         /// <param name="userInput">The user input to check for injection attempts</param>
         /// <returns>True if shell injection is detected, false otherwise</returns>
-        public static bool IsShellInjection(string command, string userInput)
+        internal static bool IsShellInjection(string command, string userInput)
         {
             // Block single ~ character
             if (userInput == "~" && command.Length > 1 && command.Contains("~"))

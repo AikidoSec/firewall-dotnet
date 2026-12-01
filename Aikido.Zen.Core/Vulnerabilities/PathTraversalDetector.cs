@@ -11,7 +11,7 @@ namespace Aikido.Zen.Core.Vulnerabilities
     /// "c:/windows/system32/cmd.exe/../../"
     /// "%USERPROFILE%\\Desktop\\..\\"
     /// </summary>
-    public static class PathTraversalDetector
+    internal static class PathTraversalDetector
     {
         private static readonly string[] DangerousPatterns = new[]
         {
@@ -90,7 +90,7 @@ namespace Aikido.Zen.Core.Vulnerabilities
         /// <param name="path">The file path to check against</param>
         /// <param name="checkPathStart">Whether to check for absolute path traversal</param>
         /// <returns>True if potential path traversal is detected, false otherwise</returns>
-        public static bool DetectPathTraversal(string input, string path, bool checkPathStart = true)
+        internal static bool DetectPathTraversal(string input, string path, bool checkPathStart = true)
         {
 
             // return if path or input is null or empty

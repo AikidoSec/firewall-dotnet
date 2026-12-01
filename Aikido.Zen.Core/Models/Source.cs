@@ -14,9 +14,9 @@ namespace Aikido.Zen.Core.Models
         Subdomains
     }
 
-    public static class SourceExtensions
+    internal static class SourceExtensions
     {
-        public static string ToHumanName(this Source source)
+        internal static string ToHumanName(this Source source)
         {
             switch (source)
             {
@@ -41,7 +41,7 @@ namespace Aikido.Zen.Core.Models
             }
         }
 
-        public static string ToJsonName(this Source source)
+        internal static string ToJsonName(this Source source)
         {
             switch (source)
             {
