@@ -101,21 +101,6 @@ namespace Aikido.Zen.Core.Helpers
             };
         }
 
-        /// <summary>
-        /// Reads the raw body content from a stream.
-        /// </summary>
-        /// <param name="body"></param>
-        /// <returns></returns>
-        internal static string GetRawBody(Stream body)
-        {
-            // we read the stream, but leave it open so it can be read out later by http modules or middleware.
-            // we try to detect the encdoding by looking for byte order marks at the beginning of the file, and use UTF-8 as a fallback.
-            using (var reader = new StreamReader(body, detectEncodingFromByteOrderMarks: true, bufferSize: 4096, leaveOpen: true, encoding: System.Text.Encoding.UTF8))
-            {
-                return reader.ReadToEndAsync().Result;
-            }
-        }
-
         private static async Task<object> ProcessRequestBodyAsync(Stream body, string contentType, List<UserInput> result, Encoding encoding)
         {
             object parsedBody = null;
