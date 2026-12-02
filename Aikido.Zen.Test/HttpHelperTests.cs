@@ -472,21 +472,5 @@ namespace Aikido.Zen.Test.Helpers
 
             Assert.That(result.FlattenedData.Any(input => input.Value == "' OR 1=1 --"), Is.True, contentType);
         }
-
-        [Test]
-        public void GetRawBody_ShouldReadStreamAndLeaveItOpen()
-        {
-            const string expected = "{\"name\":\"zen\"}";
-            using var bodyStream = new MemoryStream(Encoding.UTF8.GetBytes(expected));
-
-            var rawBody = HttpHelper.GetRawBody(bodyStream);
-
-            Assert.That(rawBody, Is.EqualTo(expected));
-            Assert.That(bodyStream.CanRead, Is.True);
-
-            bodyStream.Seek(0, SeekOrigin.Begin);
-            using var reader = new StreamReader(bodyStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, leaveOpen: true);
-            Assert.That(reader.ReadToEnd(), Is.EqualTo(expected));
-        }
     }
 }

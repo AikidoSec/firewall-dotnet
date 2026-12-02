@@ -1,4 +1,7 @@
+using System.Text;
+using System.Text.Json;
 using Aikido.Zen.Core;
+using Aikido.Zen.Core.Api;
 using Aikido.Zen.Core.Models;
 using Aikido.Zen.Core.Models.Events;
 using NUnit.Framework;
@@ -98,6 +101,39 @@ namespace Aikido.Zen.Test
                 Assert.That(detectedAttack.Request, Is.Null);
                 Assert.That(detectedAttack.Attack, Is.Null);
                 Assert.That(detectedAttack.Agent, Is.Null);
+            });
+        }
+
+        [Test]
+        public void Create_ExcludesUnrelatedCredentialsFromSerializedEvent()
+        {
+            const string requestBody = """{"username":"matched-input","password":"test-password"}""";
+            using var body = new MemoryStream(Encoding.UTF8.GetBytes(requestBody));
+            var context = new Context
+            {
+                Method = "POST",
+                Route = "/login",
+                Headers = new Dictionary<string, string>
+                {
+                    ["Authorization"] = "Bearer test-token",
+                    ["Cookie"] = "session=test-session"
+                },
+                Body = body
+            };
+
+            var attack = DetectedAttack.Create(AttackKind.SqlInjection, Source.Body, "matched-input",
+                "login", context, "database", null, true, new[] { ".username" });
+            var json = JsonSerializer.SerializeToElement(attack, ZenApi.JsonSerializerOptions);
+            var serialized = json.GetRawText();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(serialized, Does.Not.Contain("test-token"));
+                Assert.That(serialized, Does.Not.Contain("test-session"));
+                Assert.That(serialized, Does.Not.Contain("test-password"));
+                Assert.That(json.GetProperty("request").GetProperty("route").GetString(), Is.EqualTo("/login"));
+                Assert.That(json.GetProperty("attack").GetProperty("payload").GetString(), Is.EqualTo("matched-input"));
+                Assert.That(body.Position, Is.Zero);
             });
         }
 

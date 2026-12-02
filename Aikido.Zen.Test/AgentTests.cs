@@ -1054,7 +1054,7 @@ namespace Aikido.Zen.Test
                         a.Attack.Path == paths[0] &&
                         a.Request.Url == context.Url &&
                         a.Request.Method == context.Method &&
-                        a.Request.Headers.ContainsKey("Content-Type") &&
+                        a.Request.Headers == null &&
                         a.Attack.Metadata.ContainsKey("sql")
 
                     ),

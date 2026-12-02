@@ -1,8 +1,4 @@
-using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
-using System.Linq;
 using Aikido.Zen.Core.Helpers;
 
 namespace Aikido.Zen.Core.Models.Events
@@ -35,17 +31,11 @@ namespace Aikido.Zen.Core.Models.Events
             RequestInfo request = null;
             if (context != null)
             {
-                // in case the body is null, create an empty stream
-                if (context.Body == null)
-                    context.Body = new MemoryStream();
-
                 request = new RequestInfo
                 {
-                    Headers = context.Headers.ToDictionary(h => h.Key, h => h.Value),
                     Method = context.Method,
                     Source = context.Source,
                     Url = context.Url,
-                    Body = HttpHelper.GetRawBody(context.Body),
                     Route = context.Route,
                     IpAddress = context.RemoteAddress,
                     UserAgent = context.UserAgent
