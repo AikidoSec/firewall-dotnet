@@ -5,6 +5,12 @@ on:
   push: {}
   workflow_call: {}
 
+concurrency:
+  group: >-
+    qa-tests-${{ github.event_name == 'push' && github.ref_type == 'branch' &&
+    github.ref_name != 'main' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   build-package:
     runs-on: windows-2025-vs2026
