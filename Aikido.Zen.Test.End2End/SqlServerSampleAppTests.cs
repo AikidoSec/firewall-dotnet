@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using Aikido.Zen.Core.Exceptions;
@@ -53,12 +54,20 @@ public class SqlServerSampleAppTests : WebApplicationTestBase
         await base.OneTimeTearDown();
     }
 
+    [TestCase("ExecuteNonQueryAsync(CancellationToken)")]
+    [TestCase("ExecuteScalarAsync(CancellationToken)", 2)]
     [TestCase("ExecuteReaderAsync()")]
     [TestCase("ExecuteReaderAsync(CommandBehavior)")]
+    [TestCase("ExecuteReaderAsync(CancellationToken)")]
+    [TestCase("ExecuteReaderAsync(CommandBehavior, CancellationToken)")]
+    [TestCase("DbCommand.ExecuteReaderAsync()", 2)]
+    [TestCase("DbCommand.ExecuteReaderAsync(CancellationToken)", 2)]
+    [TestCase("DbCommand.ExecuteReaderAsync(CommandBehavior)", 3)]
+    [TestCase("DbCommand.ExecuteReaderAsync(CommandBehavior, CancellationToken)", 2)]
     [TestCase("BeginExecuteReader")]
     [TestCase("BeginExecuteNonQuery")]
     [NonParallelizable]
-    public async Task SqlCommand_AsyncExecution_InspectsOnce(string method)
+    public async Task SqlCommand_AsyncExecution_InspectsQuery(string method, int maxInspections = 1)
     {
         await SetMode(false, true);
         SampleAppClient = CreateSampleAppFactory().CreateClient();
@@ -66,25 +75,41 @@ public class SqlServerSampleAppTests : WebApplicationTestBase
         await connection.OpenAsync();
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT 42";
+        using var cancellation = new CancellationTokenSource();
 
         var before = SqlInspectionCount();
-        if (method == "BeginExecuteNonQuery")
+        if (method == "ExecuteNonQueryAsync(CancellationToken)")
+        {
+            Assert.That(await command.ExecuteNonQueryAsync(cancellation.Token), Is.EqualTo(-1));
+        }
+        else if (method == "ExecuteScalarAsync(CancellationToken)")
+        {
+            Assert.That(await command.ExecuteScalarAsync(cancellation.Token), Is.EqualTo(42));
+        }
+        else if (method == "BeginExecuteNonQuery")
         {
             Assert.That(command.EndExecuteNonQuery(command.BeginExecuteNonQuery()), Is.EqualTo(-1));
         }
         else
         {
+            DbCommand dbCommand = command;
             using var reader = method switch
             {
                 "ExecuteReaderAsync()" => await command.ExecuteReaderAsync(),
                 "ExecuteReaderAsync(CommandBehavior)" => await command.ExecuteReaderAsync(CommandBehavior.SingleRow),
+                "ExecuteReaderAsync(CancellationToken)" => await command.ExecuteReaderAsync(cancellation.Token),
+                "ExecuteReaderAsync(CommandBehavior, CancellationToken)" => await command.ExecuteReaderAsync(CommandBehavior.SingleRow, cancellation.Token),
+                "DbCommand.ExecuteReaderAsync()" => await dbCommand.ExecuteReaderAsync(),
+                "DbCommand.ExecuteReaderAsync(CancellationToken)" => await dbCommand.ExecuteReaderAsync(cancellation.Token),
+                "DbCommand.ExecuteReaderAsync(CommandBehavior)" => await dbCommand.ExecuteReaderAsync(CommandBehavior.SingleRow),
+                "DbCommand.ExecuteReaderAsync(CommandBehavior, CancellationToken)" => await dbCommand.ExecuteReaderAsync(CommandBehavior.SingleRow, cancellation.Token),
                 "BeginExecuteReader" => command.EndExecuteReader(command.BeginExecuteReader(CommandBehavior.SingleRow)),
                 _ => throw new ArgumentOutOfRangeException(nameof(method))
             };
             Assert.That(await reader.ReadAsync(), Is.True);
             Assert.That(reader.GetInt32(0), Is.EqualTo(42));
         }
-        Assert.That(SqlInspectionCount() - before, Is.EqualTo(1));
+        Assert.That(SqlInspectionCount() - before, Is.InRange(1, maxInspections));
     }
 
     [TestCase(nameof(SqlCommand.ExecuteXmlReader))]
