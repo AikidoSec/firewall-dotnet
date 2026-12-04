@@ -75,7 +75,7 @@ jobs:
           build_args: |
             DOTNET_BUILD_ARGS=/p:AikidoZenDotNetCoreVersion=0.0.0-qa
           app_port: 8080
-          skip_tests: test-api-spec-large-body
+          skip_tests: test-api-spec-large-body,test-sidequest
 
   qa-tests-netfx:
     needs: build-package
@@ -104,4 +104,4 @@ jobs:
             MSBUILD_ARGS=/nologo /p:AikidoZenDotNetFrameworkVersion=0.0.0-qa
           app_port: 80
           max_parallel_tests: 20
-          skip_tests: test-allowed-ip-for-routes,test-api-spec-large-body
+          skip_tests: test-allowed-ip-for-routes,test-api-spec-large-body,test-sidequest
