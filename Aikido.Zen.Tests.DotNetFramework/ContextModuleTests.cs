@@ -87,6 +87,19 @@ namespace Aikido.Zen.Tests.DotNetFramework
             }
         }
 
+        [TestCase("fe80::1%eth0", "fe80::1")]
+        [TestCase("fe80::2", "fe80::2%eth0")]
+        public void AllowlistedForwardedHop_MatchesRegardlessOfIPv6Zone(string forwardedIp, string allowedIp)
+        {
+            var allowedIps = new IPRange();
+            allowedIps.InsertRange(allowedIp);
+
+            var clientIp = IPHeaderHelper.GetClientIpFromHeader(
+                $"{forwardedIp}, 192.0.2.1", TrustProxyConfig.Parse("2"));
+
+            Assert.That(allowedIps.IsIpInRange(clientIp), Is.True);
+        }
+
         [TestCase("10.1.2.3", "8.8.8.8", true)]
         [TestCase("9.9.9.9", "9.9.9.9", false)]
         public async Task BeginRequest_CapturesProxyTrust(string connectionIp, string expectedClientIp, bool expectedTrust)
