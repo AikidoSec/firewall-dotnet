@@ -1,7 +1,7 @@
 using System.Data;
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
-using Aikido.Zen.Core;
 using DotNet.Testcontainers.Containers;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Aikido.Zen.DotNetCore;
@@ -66,16 +66,14 @@ public class MySqlSampleAppTests : WebApplicationTestBase
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT 42";
 
-        long Inspections() => Agent.Instance.Context.Stats.Operations.Values
-            .Where(stats => stats.Kind == "sql_op").Sum(stats => stats.Total);
-        var before = Inspections();
+        var before = SqlInspectionCount();
         using var reader = withCancellationToken
             ? await command.ExecuteReaderAsync(CommandBehavior.SingleRow, CancellationToken.None)
             : await command.ExecuteReaderAsync(CommandBehavior.SingleRow);
 
         Assert.That(await reader.ReadAsync(), Is.True);
         Assert.That(reader.GetInt32(0), Is.EqualTo(42));
-        Assert.That(Inspections() - before, Is.EqualTo(1));
+        Assert.That(SqlInspectionCount() - before, Is.EqualTo(1));
     }
 
     [Test]
@@ -95,6 +93,35 @@ public class MySqlSampleAppTests : WebApplicationTestBase
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(content, Does.Contain("rows"));
+    }
+
+    [TestCase("ExecuteReader()")]
+    [TestCase("DbCommand.ExecuteReader(CommandBehavior)")]
+    [TestCase("ExecuteReaderAsync(CancellationToken)")]
+    [TestCase("ExecuteReaderAsync(CommandBehavior, CancellationToken)")]
+    [NonParallelizable]
+    public async Task MySqlConnector_Readers_InspectOnce(string method)
+    {
+        await SetMode(false, true);
+        SampleAppClient = CreateSampleAppFactory().CreateClient();
+        using var connection = new MySqlConnector.MySqlConnection(DatabaseService.ConnectionString);
+        await connection.OpenAsync();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT 42";
+
+        var before = SqlInspectionCount();
+        using DbDataReader reader = method switch
+        {
+            "ExecuteReader()" => command.ExecuteReader(),
+            "DbCommand.ExecuteReader(CommandBehavior)" => ((DbCommand)command).ExecuteReader(CommandBehavior.SingleRow),
+            "ExecuteReaderAsync(CancellationToken)" => await command.ExecuteReaderAsync(CancellationToken.None),
+            "ExecuteReaderAsync(CommandBehavior, CancellationToken)" => await command.ExecuteReaderAsync(CommandBehavior.SingleRow, CancellationToken.None),
+            _ => throw new ArgumentOutOfRangeException(nameof(method))
+        };
+
+        Assert.That(await reader.ReadAsync(), Is.True);
+        Assert.That(reader.GetInt32(0), Is.EqualTo(42));
+        Assert.That(SqlInspectionCount() - before, Is.EqualTo(1));
     }
 
     [Test]

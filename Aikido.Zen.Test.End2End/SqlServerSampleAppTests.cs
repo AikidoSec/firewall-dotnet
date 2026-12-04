@@ -1,9 +1,11 @@
+using System.Data;
 using System.Net;
 using System.Net.Http.Json;
 using Aikido.Zen.Core.Exceptions;
 using DotNet.Testcontainers.Containers;
 using Aikido.Zen.DotNetCore;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.SqlClient;
 using NUnit.Framework;
 using SqlServerSampleApp;
 
@@ -49,6 +51,66 @@ public class SqlServerSampleAppTests : WebApplicationTestBase
     public override async Task OneTimeTearDown()
     {
         await base.OneTimeTearDown();
+    }
+
+    [TestCase("ExecuteReaderAsync()")]
+    [TestCase("ExecuteReaderAsync(CommandBehavior)")]
+    [TestCase("BeginExecuteReader")]
+    [TestCase("BeginExecuteNonQuery")]
+    [NonParallelizable]
+    public async Task SqlCommand_AsyncExecution_InspectsOnce(string method)
+    {
+        await SetMode(false, true);
+        SampleAppClient = CreateSampleAppFactory().CreateClient();
+        using var connection = new SqlConnection(DatabaseService.ConnectionString);
+        await connection.OpenAsync();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT 42";
+
+        var before = SqlInspectionCount();
+        if (method == "BeginExecuteNonQuery")
+        {
+            Assert.That(command.EndExecuteNonQuery(command.BeginExecuteNonQuery()), Is.EqualTo(-1));
+        }
+        else
+        {
+            using var reader = method switch
+            {
+                "ExecuteReaderAsync()" => await command.ExecuteReaderAsync(),
+                "ExecuteReaderAsync(CommandBehavior)" => await command.ExecuteReaderAsync(CommandBehavior.SingleRow),
+                "BeginExecuteReader" => command.EndExecuteReader(command.BeginExecuteReader(CommandBehavior.SingleRow)),
+                _ => throw new ArgumentOutOfRangeException(nameof(method))
+            };
+            Assert.That(await reader.ReadAsync(), Is.True);
+            Assert.That(reader.GetInt32(0), Is.EqualTo(42));
+        }
+        Assert.That(SqlInspectionCount() - before, Is.EqualTo(1));
+    }
+
+    [TestCase(nameof(SqlCommand.ExecuteXmlReader))]
+    [TestCase(nameof(SqlCommand.ExecuteXmlReaderAsync))]
+    [TestCase(nameof(SqlCommand.BeginExecuteXmlReader))]
+    [NonParallelizable]
+    public async Task SqlCommand_XmlReaders_InspectOnce(string method)
+    {
+        await SetMode(false, true);
+        SampleAppClient = CreateSampleAppFactory().CreateClient();
+        using var connection = new SqlConnection(DatabaseService.ConnectionString);
+        await connection.OpenAsync();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT 42 AS [@value] FOR XML PATH('row')";
+
+        var before = SqlInspectionCount();
+        using var reader = method switch
+        {
+            nameof(SqlCommand.ExecuteXmlReader) => command.ExecuteXmlReader(),
+            nameof(SqlCommand.ExecuteXmlReaderAsync) => await command.ExecuteXmlReaderAsync(),
+            nameof(SqlCommand.BeginExecuteXmlReader) => command.EndExecuteXmlReader(command.BeginExecuteXmlReader()),
+            _ => throw new ArgumentOutOfRangeException(nameof(method))
+        };
+        reader.MoveToContent();
+        Assert.That(reader.GetAttribute("value"), Is.EqualTo("42"));
+        Assert.That(SqlInspectionCount() - before, Is.EqualTo(1));
     }
 
     [Test]
