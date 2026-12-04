@@ -54,10 +54,35 @@ public class MySqlSampleAppTests : WebApplicationTestBase
         await base.OneTimeTearDown();
     }
 
-    [TestCase(true)]
     [TestCase(false)]
+    [TestCase(true)]
     [NonParallelizable]
-    public async Task MySqlData_ExecuteReaderAsync_InspectsOnce(bool withCancellationToken)
+    public async Task AsyncScalarAndNonQuery_WithCancellation_InspectEachCommand(bool useMySqlConnector)
+    {
+        await SetMode(false, true);
+        SampleAppClient = CreateSampleAppFactory().CreateClient();
+        using DbConnection connection = useMySqlConnector
+            ? new MySqlConnector.MySqlConnection(DatabaseService.ConnectionString)
+            : new MySql.Data.MySqlClient.MySqlConnection(DatabaseService.ConnectionString);
+        await connection.OpenAsync();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT 42";
+        using var cancellation = new CancellationTokenSource();
+
+        var before = SqlInspectionCount();
+        Assert.That(await command.ExecuteScalarAsync(cancellation.Token), Is.EqualTo(42));
+        Assert.That(SqlInspectionCount() - before, Is.EqualTo(1));
+
+        before = SqlInspectionCount();
+        await command.ExecuteNonQueryAsync(cancellation.Token);
+        Assert.That(SqlInspectionCount() - before, Is.EqualTo(1));
+    }
+
+    [TestCase("ExecuteReaderAsync(CommandBehavior)")]
+    [TestCase("ExecuteReaderAsync(CommandBehavior, CancellationToken)")]
+    [TestCase("DbCommand.ExecuteReaderAsync(CommandBehavior, CancellationToken)")]
+    [NonParallelizable]
+    public async Task MySqlData_ExecuteReaderAsync_InspectsOnce(string method)
     {
         await SetMode(false, true);
         SampleAppClient = CreateSampleAppFactory().CreateClient();
@@ -67,9 +92,13 @@ public class MySqlSampleAppTests : WebApplicationTestBase
         command.CommandText = "SELECT 42";
 
         var before = SqlInspectionCount();
-        using var reader = withCancellationToken
-            ? await command.ExecuteReaderAsync(CommandBehavior.SingleRow, CancellationToken.None)
-            : await command.ExecuteReaderAsync(CommandBehavior.SingleRow);
+        using DbDataReader reader = method switch
+        {
+            "ExecuteReaderAsync(CommandBehavior)" => await command.ExecuteReaderAsync(CommandBehavior.SingleRow),
+            "ExecuteReaderAsync(CommandBehavior, CancellationToken)" => await command.ExecuteReaderAsync(CommandBehavior.SingleRow, CancellationToken.None),
+            "DbCommand.ExecuteReaderAsync(CommandBehavior, CancellationToken)" => await ((DbCommand)command).ExecuteReaderAsync(CommandBehavior.SingleRow, CancellationToken.None),
+            _ => throw new ArgumentOutOfRangeException(nameof(method))
+        };
 
         Assert.That(await reader.ReadAsync(), Is.True);
         Assert.That(reader.GetInt32(0), Is.EqualTo(42));
@@ -97,6 +126,7 @@ public class MySqlSampleAppTests : WebApplicationTestBase
 
     [TestCase("ExecuteReader()")]
     [TestCase("DbCommand.ExecuteReader(CommandBehavior)")]
+    [TestCase("DbCommand.ExecuteReaderAsync(CommandBehavior, CancellationToken)")]
     [TestCase("ExecuteReaderAsync(CancellationToken)")]
     [TestCase("ExecuteReaderAsync(CommandBehavior, CancellationToken)")]
     [NonParallelizable]
@@ -114,6 +144,7 @@ public class MySqlSampleAppTests : WebApplicationTestBase
         {
             "ExecuteReader()" => command.ExecuteReader(),
             "DbCommand.ExecuteReader(CommandBehavior)" => ((DbCommand)command).ExecuteReader(CommandBehavior.SingleRow),
+            "DbCommand.ExecuteReaderAsync(CommandBehavior, CancellationToken)" => await ((DbCommand)command).ExecuteReaderAsync(CommandBehavior.SingleRow, CancellationToken.None),
             "ExecuteReaderAsync(CancellationToken)" => await command.ExecuteReaderAsync(CancellationToken.None),
             "ExecuteReaderAsync(CommandBehavior, CancellationToken)" => await command.ExecuteReaderAsync(CommandBehavior.SingleRow, CancellationToken.None),
             _ => throw new ArgumentOutOfRangeException(nameof(method))

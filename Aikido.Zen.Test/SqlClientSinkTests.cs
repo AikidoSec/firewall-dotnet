@@ -1,3 +1,4 @@
+using System.Data;
 using System.Data.Common;
 using System.Reflection;
 using Aikido.Zen.Core;
@@ -7,6 +8,7 @@ using Aikido.Zen.Core.Models;
 using Aikido.Zen.Core.Models.Events;
 using Aikido.Zen.Core.Sinks;
 using Moq;
+using Moq.Protected;
 
 namespace Aikido.Zen.Test
 {
@@ -42,6 +44,21 @@ namespace Aikido.Zen.Test
             Agent.NewInstance(zenApiMock);
             Patcher.Unpatch();
             Patcher.PatchSinks(() => _activeContext!);
+        }
+
+        [Test]
+        public async Task ExecuteReaderAsync_InspectsCommandUsingInheritedImplementation()
+        {
+            _activeContext = _context;
+            var command = new Mock<DbCommand> { CallBase = true };
+            command.SetupGet(cmd => cmd.CommandText).Returns("SELECT 42");
+            command.Protected()
+                .Setup<DbDataReader>("ExecuteDbDataReader", CommandBehavior.SingleRow)
+                .Returns(Mock.Of<DbDataReader>());
+
+            using var reader = await command.Object.ExecuteReaderAsync(CommandBehavior.SingleRow, CancellationToken.None);
+
+            command.VerifyGet(cmd => cmd.CommandText, Times.Once());
         }
 
         [Test]
