@@ -1,5 +1,7 @@
+using System.Data;
 using System.Net;
 using System.Net.Http.Json;
+using Aikido.Zen.Core;
 using DotNet.Testcontainers.Containers;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Aikido.Zen.DotNetCore;
@@ -50,6 +52,30 @@ public class MySqlSampleAppTests : WebApplicationTestBase
     public override async Task OneTimeTearDown()
     {
         await base.OneTimeTearDown();
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    [NonParallelizable]
+    public async Task MySqlData_ExecuteReaderAsync_InspectsOnce(bool withCancellationToken)
+    {
+        await SetMode(false, true);
+        SampleAppClient = CreateSampleAppFactory().CreateClient();
+        using var connection = new MySql.Data.MySqlClient.MySqlConnection(DatabaseService.ConnectionString);
+        await connection.OpenAsync();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT 42";
+
+        long Inspections() => Agent.Instance.Context.Stats.Operations.Values
+            .Where(stats => stats.Kind == "sql_op").Sum(stats => stats.Total);
+        var before = Inspections();
+        using var reader = withCancellationToken
+            ? await command.ExecuteReaderAsync(CommandBehavior.SingleRow, CancellationToken.None)
+            : await command.ExecuteReaderAsync(CommandBehavior.SingleRow);
+
+        Assert.That(await reader.ReadAsync(), Is.True);
+        Assert.That(reader.GetInt32(0), Is.EqualTo(42));
+        Assert.That(Inspections() - before, Is.EqualTo(1));
     }
 
     [Test]
