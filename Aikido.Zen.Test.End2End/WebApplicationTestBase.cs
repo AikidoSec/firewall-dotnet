@@ -1,3 +1,4 @@
+using Aikido.Zen.Core;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using DotNet.Testcontainers.Networks;
@@ -22,6 +23,9 @@ namespace Aikido.Zen.Test.End2End
         protected string MockServerToken = "test-token";
         protected const int MockServerPort = 3000;
         private readonly List<IAsyncDisposable> _sampleAppFactories = new();
+
+        protected static long SqlInspectionCount() => Agent.Instance.Context.Stats.Operations.Values
+            .Where(stats => stats.Kind == "sql_op").Sum(stats => stats.Total);
 
         protected IDictionary<string, string> SampleAppEnvironmentVariables = new Dictionary<string, string>
         {
