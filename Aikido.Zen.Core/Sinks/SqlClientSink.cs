@@ -158,11 +158,11 @@ namespace Aikido.Zen.Core.Sinks
             // Prefer the runtime command/provider assembly for base DbCommand patches.
             // Static raw-SQL patches and null instances do not have a useful provider instance,
             // so fall back to the patched method's declaring assembly before defaulting to Generic.
-            var providerType = instance?.GetType() ?? originalMethod?.DeclaringType;
-            var assemblyName = providerType?.Assembly.GetName().Name;
-            var provider = assemblyName == "System.Data" ? providerType.Namespace : assemblyName;
+            var assembly = instance?.GetType().Assembly.GetName().Name
+                ?? ReflectionHelper.GetMethodModule(originalMethod)
+                ?? string.Empty;
 
-            switch (provider)
+            switch (assembly)
             {
                 case "System.Data.SqlClient":
                 case "Microsoft.Data.SqlClient":
