@@ -10,6 +10,8 @@ namespace Aikido.Zen.Core.Helpers
     {
         private static readonly IPRange _privateIpRanges = InitializePrivateRanges();
 
+        // Forwarded addresses and IP lists can contain IPv6 zone names such as %eth0.
+        // .NET Framework requires a numeric zone. Using %0 preserves the address bytes used for matching.
         internal static bool TryParseIp(string ip, out IPAddress address)
         {
             if (IPAddress.TryParse(ip, out address))
