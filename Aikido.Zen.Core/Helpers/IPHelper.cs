@@ -2,12 +2,31 @@ using System.Net;
 using System.Linq;
 using System.Collections.Generic;
 using System;
+using System.Text.RegularExpressions;
 
 namespace Aikido.Zen.Core.Helpers
 {
     internal class IPHelper
     {
         private static readonly IPRange _privateIpRanges = InitializePrivateRanges();
+
+        // Forwarded addresses and IP lists can contain IPv6 zone names such as %eth0.
+        // .NET Framework requires a numeric zone. Using %0 preserves the address bytes used for matching.
+        internal static bool TryParseIp(string ip, out IPAddress address)
+        {
+            if (IPAddress.TryParse(ip, out address))
+            {
+                return true;
+            }
+
+            if (ip == null || ip.IndexOf('%') < 0)
+            {
+                return false;
+            }
+
+            var withNumericZone = Regex.Replace(ip, @"%[a-zA-Z0-9._~-]+(?=\]|\z)", "%0");
+            return IPAddress.TryParse(withNumericZone, out address);
+        }
 
         private static IPRange InitializePrivateRanges()
         {

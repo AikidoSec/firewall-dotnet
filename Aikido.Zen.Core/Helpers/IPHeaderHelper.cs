@@ -63,7 +63,7 @@ namespace Aikido.Zen.Core.Helpers
             // According to RFC7239 the X-Forwarded-For header can contain port numbers
             // We need to return the IP without any port
 
-            if (IPAddress.TryParse(ip, out var parsedIp))
+            if (IPHelper.TryParseIp(ip, out var parsedIp))
             {
                 // Covers ipv4 without port
                 // Covers all ipv6 (with/without brackets, with/without port, ipv4-mapped ipv6)

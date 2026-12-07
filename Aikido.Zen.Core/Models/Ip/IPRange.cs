@@ -47,7 +47,7 @@ class IPRange
     public void InsertRange(string cidrOrIp)
     {
         var parts = cidrOrIp?.Split('/');
-        if (parts == null || parts.Length > 2 || !IPAddress.TryParse(parts[0], out IPAddress ipAddress))
+        if (parts == null || parts.Length > 2 || !IPHelper.TryParseIp(parts[0], out IPAddress ipAddress))
         {
             return;
         }
@@ -113,7 +113,7 @@ class IPRange
         _lock.EnterReadLock();
         try
         {
-            if (!IPAddress.TryParse(ip, out IPAddress ipAddress))
+            if (!IPHelper.TryParseIp(ip, out IPAddress ipAddress))
             {
                 return false;
             }
