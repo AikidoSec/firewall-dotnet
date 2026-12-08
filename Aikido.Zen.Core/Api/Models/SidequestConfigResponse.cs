@@ -1,6 +1,6 @@
 namespace Aikido.Zen.Core.Api
 {
-    internal sealed class SidequestConfig
+    internal sealed class SidequestConfigResponse
     {
         public long UpdatedAt { get; set; }
         public bool? Enabled { get; set; }

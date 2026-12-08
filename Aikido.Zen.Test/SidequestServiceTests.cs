@@ -21,7 +21,7 @@ namespace Aikido.Zen.Test
                         case 1:
                             throw new HttpRequestException();
                         case 2:
-                            return new SidequestConfig
+                            return new SidequestConfigResponse
                             {
                                 Enabled = true, UpdatedAt = 123, SidequestIPs = new[] { "192.0.2.1" },
                                 ResponseTimeoutMs = 10, MaxBodySizeBytes = 100, MaxInflightRequests = 1
@@ -59,12 +59,12 @@ namespace Aikido.Zen.Test
         {
             using var stop = new CancellationTokenSource();
             var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var first = new TaskCompletionSource<SidequestConfig>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var first = new TaskCompletionSource<SidequestConfigResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
             var second = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var api = new Mock<IRuntimeAPIClient>();
             api.SetupSequence(x => x.GetSidequestConfig("token", It.IsAny<CancellationToken>()))
                 .Returns(() => { started.SetResult(); return first.Task; })
-                .Returns(() => { second.SetResult(); return Task.FromResult<SidequestConfig>(null!); });
+                .Returns(() => { second.SetResult(); return Task.FromResult<SidequestConfigResponse>(null!); });
 
             var sidequest = new SidequestService(api.Object, stop.Token, eventThrottle: TimeSpan.Zero);
             sidequest.Start("token");

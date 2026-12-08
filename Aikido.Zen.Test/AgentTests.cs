@@ -613,7 +613,7 @@ namespace Aikido.Zen.Test
                 .Returns(() =>
                 {
                     sidequestFetched.TrySetResult();
-                    return Task.FromResult<SidequestConfig>(null!);
+                    return Task.FromResult<SidequestConfigResponse>(null!);
                 });
             runtimeApiMock
                 .Setup(api => api.SubscribeToConfigUpdates(
@@ -687,7 +687,7 @@ namespace Aikido.Zen.Test
                 .Returns(() =>
                 {
                     sidequestFetched.SetResult();
-                    return Task.FromResult<SidequestConfig>(null!);
+                    return Task.FromResult<SidequestConfigResponse>(null!);
                 });
             _zenApiMock = ZenApiMock.CreateMock(reportingApiMock.Object, runtime.Object);
             _agent = new Agent(_zenApiMock.Object);

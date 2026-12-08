@@ -61,7 +61,7 @@ namespace Aikido.Zen.Core.Api
             }
         }
 
-        public async Task<SidequestConfig> GetSidequestConfig(string token, CancellationToken cancellationToken)
+        public async Task<SidequestConfigResponse> GetSidequestConfig(string token, CancellationToken cancellationToken)
         {
             using (var request = APIHelper.CreateRequest(token, new Uri(EnvironmentHelper.AikidoUrl),
                 "/api/runtime/sidequest/config", HttpMethod.Get))
@@ -73,7 +73,7 @@ namespace Aikido.Zen.Core.Api
                 }
 
                 var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                return JsonSerializer.Deserialize<SidequestConfig>(json, ZenApi.JsonSerializerOptions);
+                return JsonSerializer.Deserialize<SidequestConfigResponse>(json, ZenApi.JsonSerializerOptions);
             }
         }
 

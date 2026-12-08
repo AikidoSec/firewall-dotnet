@@ -16,7 +16,7 @@ namespace Aikido.Zen.Test
             _state = new SidequestState();
         }
 
-        private static SidequestConfig Config(long timestamp, params string[] ips) => new()
+        private static SidequestConfigResponse Config(long timestamp, params string[] ips) => new()
         {
             UpdatedAt = timestamp, Enabled = true, SidequestIPs = ips,
             ResponseTimeoutMs = 50, MaxBodySizeBytes = 512, MaxInflightRequests = 4

@@ -12,7 +12,7 @@ namespace Aikido.Zen.Core.Sidequest
         public int MaxBodySizeBytes { get; }
         public int MaxInflightRequests { get; }
 
-        internal SidequestSettings(SidequestConfig config)
+        internal SidequestSettings(SidequestConfigResponse config)
         {
             ResponseTimeoutMs = Math.Min(config.ResponseTimeoutMs, 1000);
             MaxBodySizeBytes = Math.Min(config.MaxBodySizeBytes, 32 * 1024);
@@ -37,7 +37,7 @@ namespace Aikido.Zen.Core.Sidequest
             }
         }
 
-        internal void ApplyConfig(SidequestConfig config)
+        internal void ApplyConfig(SidequestConfigResponse config)
         {
             if (config == null || !config.Enabled.HasValue || config.UpdatedAt <= 0 ||
                 config.ResponseTimeoutMs <= 0 || config.MaxBodySizeBytes <= 0 || config.MaxInflightRequests <= 0 ||
