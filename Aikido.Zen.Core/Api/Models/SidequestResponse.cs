@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
+using System.Text.Json.Serialization;
 using Aikido.Zen.Core.Helpers;
 
 namespace Aikido.Zen.Core.Api
@@ -11,14 +11,11 @@ namespace Aikido.Zen.Core.Api
         public string Kind { get; set; }
         public int Status { get; set; }
         public Dictionary<string, string> Headers { get; set; }
-        public JsonElement BodyBase64
-        {
-            set => Body = value.ValueKind == JsonValueKind.String && value.TryGetBytesFromBase64(out var body) ? body : null;
-        }
+        [JsonPropertyName("bodyBase64")]
+        public byte[] Body { get; set; } = Array.Empty<byte>();
         public string ContinuationId { get; set; }
         public string[] BodyFields { get; set; }
 
-        internal byte[] Body { get; private set; } = Array.Empty<byte>();
         internal bool IsForm => Kind == "form" && !string.IsNullOrEmpty(ContinuationId)
             && BodyFields != null && Array.TrueForAll(BodyFields, field => field != null);
 

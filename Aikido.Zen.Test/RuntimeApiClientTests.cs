@@ -7,6 +7,7 @@ using System;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -318,7 +319,7 @@ namespace Aikido.Zen.Test
 
         [TestCase("demo-user")]
         [TestCase(null)]
-        public async Task SidequestLookupSendsTheUserAndMethodAndDropsMalformedDecoys(string? userId)
+        public async Task SidequestLookupSendsRequestFieldsAndDecodesDecoyBody(string? userId)
         {
             string? json = null;
             _handlerMock.Protected().Setup<Task<HttpResponseMessage>>("SendAsync",
@@ -330,15 +331,27 @@ namespace Aikido.Zen.Test
                     json = await request.Content!.ReadAsStringAsync();
                     return new HttpResponseMessage(HttpStatusCode.OK)
                     {
-                        Content = new StringContent("""{"kind":"decoy","status":200,"headers":{},"bodyBase64":"%%%"}""")
+                        Content = new StringContent("""{"kind":"decoy","status":200,"headers":{},"bodyBase64":"AAH/"}""")
                     };
                 });
             var response = await _runtimeApiClient.GetSidequestResponse("test-token", "192.0.2.1", userId,
                 "PATCH", "/a%2fb", CancellationToken.None);
             var expected = new Dictionary<string, string> { ["ipAddress"] = "192.0.2.1", ["method"] = "PATCH", ["path"] = "/a%2fb" };
             if (userId != null) expected.Add("userId", userId);
-            Assert.That(System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(json!), Is.EqualTo(expected));
-            Assert.That(response.IsDecoy, Is.False);
+            Assert.That(JsonSerializer.Deserialize<Dictionary<string, string>>(json!), Is.EqualTo(expected));
+            Assert.That(response.IsDecoy, Is.True);
+            Assert.That(response.Body, Is.EqualTo(new byte[] { 0, 1, 255 }));
+        }
+
+        [TestCase("""{"kind":"decoy","status":200,"headers":{},"bodyBase64":"%%%"}""")]
+        [TestCase("""{"kind":"form","continuationId":"example","bodyFields":["answer"],"bodyBase64":"%%%"}""")]
+        public void SidequestLookupRejectsMalformedBase64(string json)
+        {
+            _handlerMock.Protected().Setup<Task<HttpResponseMessage>>("SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+                .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json) });
+            Assert.ThrowsAsync<JsonException>(() => _runtimeApiClient.GetSidequestResponse("test-token",
+                "192.0.2.1", null, "GET", "/form", CancellationToken.None));
         }
 
         [TestCase(HttpStatusCode.Unauthorized)]

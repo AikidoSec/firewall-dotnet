@@ -32,7 +32,7 @@ namespace Aikido.Zen.Core
         private readonly Task _backgroundTask;
         private readonly ConcurrentDictionary<string, ScheduledItem> _scheduledEvents;
         private Task _realtimeConfigTask;
-        internal SidequestService Sidequest { get; }
+        private readonly SidequestService _sidequest;
         private int _configCheckRequested;
         internal long _nextRealtimeConfigRefreshAllowedAt;
         internal long _nextPeriodicConfigRefreshAt;
@@ -117,7 +117,7 @@ namespace Aikido.Zen.Core
             _eventQueue = new ConcurrentQueue<QueuedItem>();
             _scheduledEvents = new ConcurrentDictionary<string, ScheduledItem>();
             _cancellationSource = new CancellationTokenSource();
-            Sidequest = new SidequestService(_api.Runtime, _cancellationSource.Token);
+            _sidequest = new SidequestService(_api.Runtime, _cancellationSource.Token);
             _context = new AgentContext();
             _attackWaveDetector = new AttackWaveDetector();
             _nextPeriodicConfigRefreshAt =
@@ -143,7 +143,7 @@ namespace Aikido.Zen.Core
 
             LogHelper.InfoLog(Logger, "Found token, reporting enabled!");
 
-            Sidequest.Start(token);
+            _sidequest.Start(token);
 
             // send started event
             QueueEvent(token, Started.Create(),
@@ -280,7 +280,7 @@ namespace Aikido.Zen.Core
                 // Cancel any pending operations
                 _cancellationSource.Cancel();
 
-                Sidequest.Completion.Wait(TimeSpan.FromSeconds(30));
+                _sidequest.Completion.Wait(TimeSpan.FromSeconds(30));
 
                 // Process any remaining events in the queue synchronously
                 while (!_eventQueue.IsEmpty)
@@ -330,6 +330,9 @@ namespace Aikido.Zen.Core
         /// Gets the current agent context containing monitoring data.
         /// </summary>
         public AgentContext Context => _context;
+
+        internal Task<SidequestResponse> GetSidequestResponseAsync(Context context, string rawTarget, CancellationToken cancellationToken) =>
+            _sidequest.GetResponseAsync(context, rawTarget, _context.Config, cancellationToken);
 
         /// <summary>
         /// Gets the attack wave detector instance.
@@ -742,7 +745,7 @@ namespace Aikido.Zen.Core
 
         internal Task QueueConfigCheck(long configUpdatedAt)
         {
-            Sidequest.OnConfigUpdated();
+            _sidequest.OnConfigUpdated();
             LogHelper.DebugLog(Logger, "Realtime config update received");
 
             if (configUpdatedAt <= _context.Config.ConfigLastUpdated)
@@ -777,7 +780,7 @@ namespace Aikido.Zen.Core
                 _api.Runtime,
                 EnvironmentHelper.Token,
                 QueueConfigCheck,
-                Sidequest.ApplyIpChanges,
+                _sidequest.ApplyIpChanges,
                 _cancellationSource.Token);
         }
 

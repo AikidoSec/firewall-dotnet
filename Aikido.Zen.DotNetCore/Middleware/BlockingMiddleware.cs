@@ -22,7 +22,8 @@ namespace Aikido.Zen.DotNetCore.Middleware
         public async Task InvokeAsync(HttpContext context, RequestDelegate next)
         {
             var aikidoContext = context.Items["Aikido.Zen.Context"] as Context;
-            Agent.Instance.SetBlockingMiddlewareInstalled(true);
+            var agent = Agent.Instance;
+            agent.SetBlockingMiddlewareInstalled(true);
             if (Context.IsNullOrBypassed(aikidoContext))
             {
                 await next(context);
@@ -33,12 +34,12 @@ namespace Aikido.Zen.DotNetCore.Middleware
             try
             {
                 LogHelper.DebugLog(Agent.Logger, "Checking if request should be blocked");
-                var agentContext = Agent.Instance.Context;
+                var agentContext = agent.Context;
 
                 // block the request if the user is blocked
-                if (Agent.Instance.Context.IsBlocked(aikidoContext, out var reason))
+                if (agentContext.IsBlocked(aikidoContext, out var reason))
                 {
-                    Agent.Instance.Context.AddAbortedRequest();
+                    agentContext.AddAbortedRequest();
                     context.Response.StatusCode = 403;
                     LogHelper.DebugLog(Agent.Logger, $"Request blocked: {HttpUtility.HtmlEncode(reason)}");
                     await context.Response.WriteAsync($"Your request is blocked: {HttpUtility.HtmlEncode(reason)}");
@@ -53,7 +54,7 @@ namespace Aikido.Zen.DotNetCore.Middleware
 
                 if (!isAllowed)
                 {
-                    Agent.Instance.Context.AddRateLimitedRequest();
+                    agentContext.AddRateLimitedRequest();
                     context.Response.StatusCode = 429;
 
                     if (effectiveConfig != null)
@@ -68,7 +69,7 @@ namespace Aikido.Zen.DotNetCore.Middleware
                 if (!context.Response.HasStarted)
                 {
                     var target = context.Features.Get<IHttpRequestFeature>()?.RawTarget;
-                    decoy = await Agent.Instance.Sidequest.GetResponseAsync(aikidoContext, target, agentContext.Config, context.RequestAborted);
+                    decoy = await agent.GetSidequestResponseAsync(aikidoContext, target, context.RequestAborted);
                 }
             }
             catch (Exception ex)
