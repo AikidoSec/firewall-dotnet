@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using Aikido.Zen.Core.Helpers;
@@ -15,10 +18,30 @@ namespace Aikido.Zen.Core.Api
     {
         private static readonly TimeSpan SseReadTimeout = TimeSpan.FromSeconds(70);
         private readonly HttpClient _httpClient;
+        private readonly HttpMessageInvoker _sidequestTransport;
+        private static readonly JsonSerializerOptions SidequestJsonOptions = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+        };
+
+        // These calls run inside an app request. Using the handler directly keeps them out of the app's outbound HTTP sinks.
+        private static readonly HttpMessageInvoker SidequestTransport = new HttpMessageInvoker(new HttpClientHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
+        });
+
+        public RuntimeAPIClient() : this(ApiClientHttpClientFactory.Create())
+        {
+            _sidequestTransport = SidequestTransport;
+        }
 
         public RuntimeAPIClient(HttpClient httpClient)
         {
             _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+            _sidequestTransport = httpClient;
         }
 
         public async Task<ConfigLastUpdatedAPIResponse> GetConfigLastUpdated(string token, CancellationToken cancellationToken)
@@ -74,6 +97,37 @@ namespace Aikido.Zen.Core.Api
 
                 var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 return JsonSerializer.Deserialize<SidequestConfigResponse>(json, ZenApi.JsonSerializerOptions);
+            }
+        }
+
+        public Task<SidequestResponse> GetSidequestResponse(string token, string ipAddress, string userId,
+            string method, string path, CancellationToken cancellationToken)
+        {
+            return PostSidequest(token, "/api/runtime/sidequest/response", new { ipAddress, userId, method, path }, cancellationToken);
+        }
+
+        public Task<SidequestResponse> SubmitSidequestForm(string token, string ipAddress, string continuationId,
+            Dictionary<string, object> bodyFields, CancellationToken cancellationToken)
+        {
+            return PostSidequest(token, "/api/runtime/sidequest/submit",
+                new { ipAddress, continuationId, bodyFields }, cancellationToken);
+        }
+
+        private async Task<SidequestResponse> PostSidequest(string token, string path, object payload, CancellationToken cancellationToken)
+        {
+            var content = new StringContent(JsonSerializer.Serialize(payload, SidequestJsonOptions), Encoding.UTF8, "application/json");
+            using (var request = APIHelper.CreateRequest(token, new Uri(EnvironmentHelper.AikidoUrl), path, HttpMethod.Post, content))
+            using (var response = await _sidequestTransport.SendAsync(request, cancellationToken).ConfigureAwait(false))
+            {
+                if (response.StatusCode != HttpStatusCode.OK)
+                {
+                    return null;
+                }
+                using (var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                {
+                    return await JsonSerializer.DeserializeAsync<SidequestResponse>(stream, SidequestJsonOptions, cancellationToken)
+                        .ConfigureAwait(false);
+                }
             }
         }
 

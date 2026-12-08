@@ -4,11 +4,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using Aikido.Zen.Core.Api;
 using Aikido.Zen.Core.Helpers;
+using Aikido.Zen.Core.Models;
 
 namespace Aikido.Zen.Core.Sidequest
 {
     internal sealed class SidequestService
     {
+        private static readonly object InflightLock = new object();
+        private static int _inflight;
         private readonly SemaphoreSlim _refreshRequested = new SemaphoreSlim(0, 1);
         private readonly TimeSpan _pollInterval;
         private readonly TimeSpan _eventThrottle;
@@ -54,6 +57,67 @@ namespace Aikido.Zen.Core.Sidequest
         }
 
         internal SidequestSettings GetSettingsForIp(string ip) => _state.GetSettingsForIp(ip);
+
+        internal async Task<SidequestResponse> GetResponseAsync(Context context, string rawTarget,
+            AgentConfiguration config, CancellationToken cancellationToken)
+        {
+            var settings = GetSettingsForIp(context.RemoteAddress);
+            if (settings == null || string.IsNullOrEmpty(rawTarget) || config.IsProtectionDisabledForEndpoint(context))
+            {
+                return null;
+            }
+            lock (InflightLock)
+            {
+                if (_inflight >= settings.MaxInflightRequests) return null;
+                _inflight++;
+            }
+            try
+            {
+                var elapsed = Stopwatch.StartNew();
+                using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(_shutdown, cancellationToken))
+                {
+                    deadline.CancelAfter(settings.ResponseTimeoutMs);
+                    bool WithinDeadline() => !deadline.IsCancellationRequested && elapsed.ElapsedMilliseconds < settings.ResponseTimeoutMs;
+                    var path = GetRawPath(rawTarget);
+                    if (path == null) return null;
+                    var token = EnvironmentHelper.Token;
+                    var response = await _api.GetSidequestResponse(token, context.RemoteAddress, context.User?.Id,
+                        context.Method, path, deadline.Token).ConfigureAwait(false);
+                    if (response?.IsForm == true)
+                    {
+                        var fields = await SidequestForm.ReadAsync(context, response.BodyFields, settings.MaxBodySizeBytes,
+                            deadline.Token).ConfigureAwait(false);
+                        if (fields == null || !WithinDeadline())
+                            return null;
+                        response = await _api.SubmitSidequestForm(token, context.RemoteAddress, response.ContinuationId,
+                            fields, deadline.Token).ConfigureAwait(false);
+                    }
+                    return response?.IsDecoy == true && WithinDeadline() ? response : null;
+                }
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+            finally
+            {
+                lock (InflightLock)
+                {
+                    _inflight--;
+                }
+            }
+        }
+
+        private static string GetRawPath(string rawTarget)
+        {
+            var end = rawTarget.IndexOfAny(new[] { '?', '#' });
+            var path = end < 0 ? rawTarget : rawTarget.Substring(0, end);
+            if (path.StartsWith("/", StringComparison.Ordinal) || path == "*") return path;
+            if (!path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+                !path.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return null;
+            var slash = path.IndexOf('/', path.IndexOf("://", StringComparison.Ordinal) + 3);
+            return slash < 0 ? "/" : path.Substring(slash);
+        }
 
         internal void ApplyIpChanges(SidequestIpChanges changes) => _state.ApplyIpChanges(changes);
 

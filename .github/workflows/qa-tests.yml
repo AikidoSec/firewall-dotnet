@@ -75,7 +75,7 @@ jobs:
           build_args: |
             DOTNET_BUILD_ARGS=/p:AikidoZenDotNetCoreVersion=0.0.0-qa
           app_port: 8080
-          skip_tests: test-api-spec-large-body,test-sidequest
+          skip_tests: test-api-spec-large-body
 
   qa-tests-netfx:
     needs: build-package

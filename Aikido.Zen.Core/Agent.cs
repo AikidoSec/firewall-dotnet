@@ -32,7 +32,7 @@ namespace Aikido.Zen.Core
         private readonly Task _backgroundTask;
         private readonly ConcurrentDictionary<string, ScheduledItem> _scheduledEvents;
         private Task _realtimeConfigTask;
-        private readonly SidequestService _sidequest;
+        internal SidequestService Sidequest { get; }
         private int _configCheckRequested;
         internal long _nextRealtimeConfigRefreshAllowedAt;
         internal long _nextPeriodicConfigRefreshAt;
@@ -83,8 +83,7 @@ namespace Aikido.Zen.Core
                     if (_instance == null)
                     {
                         var reportingHttpClient = ApiClientHttpClientFactory.Create();
-                        var runtimeHttpClient = ApiClientHttpClientFactory.Create();
-                        NewInstance(new ZenApi(new ReportingAPIClient(reportingHttpClient), new RuntimeAPIClient(runtimeHttpClient)));
+                        NewInstance(new ZenApi(new ReportingAPIClient(reportingHttpClient), new RuntimeAPIClient()));
                     }
 
                     return _instance;
@@ -118,7 +117,7 @@ namespace Aikido.Zen.Core
             _eventQueue = new ConcurrentQueue<QueuedItem>();
             _scheduledEvents = new ConcurrentDictionary<string, ScheduledItem>();
             _cancellationSource = new CancellationTokenSource();
-            _sidequest = new SidequestService(_api.Runtime, _cancellationSource.Token);
+            Sidequest = new SidequestService(_api.Runtime, _cancellationSource.Token);
             _context = new AgentContext();
             _attackWaveDetector = new AttackWaveDetector();
             _nextPeriodicConfigRefreshAt =
@@ -144,7 +143,7 @@ namespace Aikido.Zen.Core
 
             LogHelper.InfoLog(Logger, "Found token, reporting enabled!");
 
-            _sidequest.Start(token);
+            Sidequest.Start(token);
 
             // send started event
             QueueEvent(token, Started.Create(),
@@ -281,7 +280,7 @@ namespace Aikido.Zen.Core
                 // Cancel any pending operations
                 _cancellationSource.Cancel();
 
-                _sidequest.Completion.Wait(TimeSpan.FromSeconds(30));
+                Sidequest.Completion.Wait(TimeSpan.FromSeconds(30));
 
                 // Process any remaining events in the queue synchronously
                 while (!_eventQueue.IsEmpty)
@@ -743,7 +742,7 @@ namespace Aikido.Zen.Core
 
         internal Task QueueConfigCheck(long configUpdatedAt)
         {
-            _sidequest.OnConfigUpdated();
+            Sidequest.OnConfigUpdated();
             LogHelper.DebugLog(Logger, "Realtime config update received");
 
             if (configUpdatedAt <= _context.Config.ConfigLastUpdated)
@@ -778,7 +777,7 @@ namespace Aikido.Zen.Core
                 _api.Runtime,
                 EnvironmentHelper.Token,
                 QueueConfigCheck,
-                _sidequest.ApplyIpChanges,
+                Sidequest.ApplyIpChanges,
                 _cancellationSource.Token);
         }
 

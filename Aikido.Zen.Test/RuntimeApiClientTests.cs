@@ -316,6 +316,31 @@ namespace Aikido.Zen.Test
             Assert.That(configUpdatedAt, Is.EqualTo(456L));
         }
 
+        [TestCase("demo-user")]
+        [TestCase(null)]
+        public async Task SidequestLookupSendsTheUserAndMethodAndDropsMalformedDecoys(string? userId)
+        {
+            string? json = null;
+            _handlerMock.Protected().Setup<Task<HttpResponseMessage>>("SendAsync",
+                ItExpr.Is<HttpRequestMessage>(r => r.Method == HttpMethod.Post &&
+                    r.RequestUri!.AbsolutePath == "/api/runtime/sidequest/response"),
+                ItExpr.IsAny<CancellationToken>())
+                .Returns<HttpRequestMessage, CancellationToken>(async (request, _) =>
+                {
+                    json = await request.Content!.ReadAsStringAsync();
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent("""{"kind":"decoy","status":200,"headers":{},"bodyBase64":"%%%"}""")
+                    };
+                });
+            var response = await _runtimeApiClient.GetSidequestResponse("test-token", "192.0.2.1", userId,
+                "PATCH", "/a%2fb", CancellationToken.None);
+            var expected = new Dictionary<string, string> { ["ipAddress"] = "192.0.2.1", ["method"] = "PATCH", ["path"] = "/a%2fb" };
+            if (userId != null) expected.Add("userId", userId);
+            Assert.That(System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(json!), Is.EqualTo(expected));
+            Assert.That(response.IsDecoy, Is.False);
+        }
+
         [TestCase(HttpStatusCode.Unauthorized)]
         [TestCase(HttpStatusCode.Forbidden)]
         public async Task SubscribeToConfigUpdates_ShouldReturnRejectedStatus(HttpStatusCode statusCode)
