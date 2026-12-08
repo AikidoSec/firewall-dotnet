@@ -434,9 +434,10 @@ namespace Aikido.Zen.Test
                 .Setup(api => api.SubscribeToConfigUpdates(
                     It.IsAny<string>(),
                     It.IsAny<Func<long, Task>>(),
+                    It.IsAny<Action<SidequestIpChanges>>(),
                     It.IsAny<CancellationToken>()))
-                .Returns<string, Func<long, Task>, CancellationToken>(
-                    async (_, onUpdate, __) =>
+                .Returns<string, Func<long, Task>, Action<SidequestIpChanges>, CancellationToken>(
+                    async (_, onUpdate, _, __) =>
                     {
                         await onUpdate(100);
                         await onUpdate(200);
@@ -471,6 +472,7 @@ namespace Aikido.Zen.Test
                 api => api.SubscribeToConfigUpdates(
                     "test-token",
                     It.IsAny<Func<long, Task>>(),
+                    It.IsAny<Action<SidequestIpChanges>>(),
                     It.IsAny<CancellationToken>()),
                 Times.Once);
             runtimeApiMock.Verify(
@@ -514,9 +516,10 @@ namespace Aikido.Zen.Test
                 .Setup(api => api.SubscribeToConfigUpdates(
                     It.IsAny<string>(),
                     It.IsAny<Func<long, Task>>(),
+                    It.IsAny<Action<SidequestIpChanges>>(),
                     It.IsAny<CancellationToken>()))
-                .Returns<string, Func<long, Task>, CancellationToken>(
-                    async (_, __, cancellationToken) =>
+                .Returns<string, Func<long, Task>, Action<SidequestIpChanges>, CancellationToken>(
+                    async (_, __, _, cancellationToken) =>
                     {
                         subscribed.TrySetResult(true);
                         await Task.Delay(-1, cancellationToken);
@@ -536,6 +539,7 @@ namespace Aikido.Zen.Test
                 api => api.SubscribeToConfigUpdates(
                     "test-token",
                     It.IsAny<Func<long, Task>>(),
+                    It.IsAny<Action<SidequestIpChanges>>(),
                     It.IsAny<CancellationToken>()),
                 Times.Once);
         }
@@ -583,6 +587,7 @@ namespace Aikido.Zen.Test
                 api => api.SubscribeToConfigUpdates(
                     It.IsAny<string>(),
                     It.IsAny<Func<long, Task>>(),
+                    It.IsAny<Action<SidequestIpChanges>>(),
                     It.IsAny<CancellationToken>()),
                 Times.Never);
         }
@@ -602,14 +607,22 @@ namespace Aikido.Zen.Test
 
             var subscribed = new TaskCompletionSource<bool>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
+            var sidequestFetched = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var runtimeApiMock = new Mock<IRuntimeAPIClient>();
+            runtimeApiMock.Setup(api => api.GetSidequestConfig("test-token", It.IsAny<CancellationToken>()))
+                .Returns(() =>
+                {
+                    sidequestFetched.TrySetResult();
+                    return Task.FromResult<SidequestConfig>(null!);
+                });
             runtimeApiMock
                 .Setup(api => api.SubscribeToConfigUpdates(
                     It.IsAny<string>(),
                     It.IsAny<Func<long, Task>>(),
+                    It.IsAny<Action<SidequestIpChanges>>(),
                     It.IsAny<CancellationToken>()))
-                .Returns<string, Func<long, Task>, CancellationToken>(
-                    async (_, __, cancellationToken) =>
+                .Returns<string, Func<long, Task>, Action<SidequestIpChanges>, CancellationToken>(
+                    async (_, __, _, cancellationToken) =>
                     {
                         subscribed.TrySetResult(true);
                         await Task.Delay(-1, cancellationToken);
@@ -623,7 +636,7 @@ namespace Aikido.Zen.Test
             _agent = new Agent(_zenApiMock.Object);
 
             _agent.Start();
-            await subscribed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(subscribed.Task, sidequestFetched.Task).WaitAsync(TimeSpan.FromSeconds(5));
 
             var secondStartProcessed = new TaskCompletionSource<bool>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
@@ -638,8 +651,10 @@ namespace Aikido.Zen.Test
                 api => api.SubscribeToConfigUpdates(
                     It.IsAny<string>(),
                     It.IsAny<Func<long, Task>>(),
+                    It.IsAny<Action<SidequestIpChanges>>(),
                     It.IsAny<CancellationToken>()),
                 Times.Once);
+            runtimeApiMock.Verify(api => api.GetSidequestConfig("test-token", It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Test]
@@ -666,11 +681,19 @@ namespace Aikido.Zen.Test
                     return response.Task;
                 });
 
-            _zenApiMock = ZenApiMock.CreateMock(reporting: reportingApiMock.Object);
+            var sidequestFetched = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var runtime = new Mock<IRuntimeAPIClient>();
+            runtime.Setup(api => api.GetSidequestConfig("test-token", It.IsAny<CancellationToken>()))
+                .Returns(() =>
+                {
+                    sidequestFetched.SetResult();
+                    return Task.FromResult<SidequestConfig>(null!);
+                });
+            _zenApiMock = ZenApiMock.CreateMock(reportingApiMock.Object, runtime.Object);
             _agent = new Agent(_zenApiMock.Object);
 
             _agent.Start();
-            await startupConfigEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(startupConfigEntered.Task, sidequestFetched.Task).WaitAsync(TimeSpan.FromSeconds(5));
 
             var disposeTask = Task.Run(() => _agent.Dispose());
             await startupConfigCanceled.Task.WaitAsync(TimeSpan.FromSeconds(5));

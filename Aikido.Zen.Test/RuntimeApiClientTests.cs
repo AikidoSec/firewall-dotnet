@@ -184,6 +184,32 @@ namespace Aikido.Zen.Test
         }
 
         [Test]
+        public async Task GetSidequestConfig_ReadsAuthenticatedSnapshot()
+        {
+            _handlerMock.Protected().Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.Is<HttpRequestMessage>(r => r.Method == HttpMethod.Get &&
+                    r.RequestUri!.AbsolutePath == "/api/runtime/sidequest/config" &&
+                    r.Headers.Authorization!.Scheme == "test-token" && r.Headers.Contains("X-Agent-Version")),
+                ItExpr.IsAny<CancellationToken>())
+                .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""
+                        {"updatedAt":1700000000000,"enabled":true,"sidequestIPs":["192.0.2.1"],
+                         "responseTimeoutMs":25,"maxBodySizeBytes":1024,"maxInflightRequests":3}
+                        """)
+                });
+
+            var config = await _runtimeApiClient.GetSidequestConfig("test-token", CancellationToken.None);
+            Assert.That(config.UpdatedAt, Is.EqualTo(1700000000000L));
+            Assert.That(config.Enabled, Is.True);
+            Assert.That(config.SidequestIPs, Is.EqualTo(new[] { "192.0.2.1" }));
+            Assert.That(config.ResponseTimeoutMs, Is.EqualTo(25));
+            Assert.That(config.MaxBodySizeBytes, Is.EqualTo(1024));
+            Assert.That(config.MaxInflightRequests, Is.EqualTo(3));
+        }
+
+        [Test]
         public async Task SubscribeToConfigUpdates_ShouldReadConfigUpdatedEvents()
         {
             var response = new HttpResponseMessage
@@ -192,6 +218,10 @@ namespace Aikido.Zen.Test
                 Content = new StringContent(
                     "\uFEFF: ping\r\n\r\n" +
                     "retry\r\n" +
+                    "event: sidequest-ips-changed\r\n" +
+                    "data: invalid\r\n\r\n" +
+                    "event: sidequest-ips-changed\r\n" +
+                    "data: {\"updatedAt\":1700000000001,\"added\":[\"::1\"],\"removed\":[]}\r\n\r\n" +
                     "event: config-updated\r\n" +
                     "data: {\r\n" +
                     "data: \"configUpdatedAt\": 123\r\n" +
@@ -209,6 +239,7 @@ namespace Aikido.Zen.Test
                 .ReturnsAsync(response);
 
             long configUpdatedAt = 0;
+            SidequestIpChanges? ipChanges = null;
             using var cancellationSource = new CancellationTokenSource();
 
             var statusCode = await _runtimeApiClient.SubscribeToConfigUpdates(
@@ -219,10 +250,14 @@ namespace Aikido.Zen.Test
                     cancellationSource.Cancel();
                     return Task.CompletedTask;
                 },
+                changes => ipChanges = changes,
                 cancellationSource.Token);
 
             Assert.That(statusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(configUpdatedAt, Is.EqualTo(123L));
+            Assert.That(ipChanges?.UpdatedAt, Is.EqualTo(1700000000001L));
+            Assert.That(ipChanges?.Added, Is.EqualTo(new[] { "::1" }));
+            Assert.That(ipChanges?.Removed, Is.Empty);
             _handlerMock.Protected().Verify(
                 "SendAsync",
                 Times.Once(),
@@ -274,6 +309,7 @@ namespace Aikido.Zen.Test
                     configUpdatedAt = value;
                     return Task.CompletedTask;
                 },
+                _ => { },
                 CancellationToken.None);
 
             Assert.That(statusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -295,6 +331,7 @@ namespace Aikido.Zen.Test
             var result = await _runtimeApiClient.SubscribeToConfigUpdates(
                 "test-token",
                 _ => Task.CompletedTask,
+                _ => { },
                 CancellationToken.None);
 
             Assert.That(result, Is.EqualTo(statusCode));

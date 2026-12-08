@@ -10,6 +10,7 @@ using Aikido.Zen.Core.Helpers;
 using Aikido.Zen.Core.Models;
 using Aikido.Zen.Core.Models.Events;
 using Aikido.Zen.Core.Realtime;
+using Aikido.Zen.Core.Sidequest;
 using Aikido.Zen.Core.Vulnerabilities;
 using Microsoft.Extensions.Logging;
 
@@ -31,6 +32,9 @@ namespace Aikido.Zen.Core
         private readonly Task _backgroundTask;
         private readonly ConcurrentDictionary<string, ScheduledItem> _scheduledEvents;
         private Task _realtimeConfigTask;
+        private Task _sidequestConfigTask;
+        private readonly SidequestConfigPoller _sidequestPoller;
+        internal SidequestState Sidequest { get; } = new SidequestState();
         private int _configCheckRequested;
         internal long _nextRealtimeConfigRefreshAllowedAt;
         internal long _nextPeriodicConfigRefreshAt;
@@ -113,6 +117,9 @@ namespace Aikido.Zen.Core
         internal Agent(IZenApi api)
         {
             _api = api ?? throw new ArgumentNullException(nameof(api));
+            _sidequestPoller = new SidequestConfigPoller(_api.Runtime, Sidequest,
+                TimeSpan.FromSeconds(PeriodicConfigRefreshIntervalSeconds),
+                TimeSpan.FromSeconds(RealtimeConfigRefreshThrottleSeconds));
             _eventQueue = new ConcurrentQueue<QueuedItem>();
             _scheduledEvents = new ConcurrentDictionary<string, ScheduledItem>();
             _cancellationSource = new CancellationTokenSource();
@@ -131,7 +138,8 @@ namespace Aikido.Zen.Core
         {
             var startupMessage = $"Zen Agent v{AgentInfoHelper.ZenVersion} started";
 
-            if (string.IsNullOrEmpty(EnvironmentHelper.Token))
+            var token = EnvironmentHelper.Token;
+            if (string.IsNullOrEmpty(token))
             {
                 LogHelper.InfoLog(Logger, "No token provided, disabling reporting.");
                 LogHelper.InfoLog(Logger, startupMessage);
@@ -140,8 +148,17 @@ namespace Aikido.Zen.Core
 
             LogHelper.InfoLog(Logger, "Found token, reporting enabled!");
 
+            lock (_sidequestPoller)
+            {
+                if (_sidequestConfigTask == null && !_cancellationSource.IsCancellationRequested)
+                {
+                    var cancellationToken = _cancellationSource.Token;
+                    _sidequestConfigTask = Task.Run(() => _sidequestPoller.RunAsync(token, cancellationToken));
+                }
+            }
+
             // send started event
-            QueueEvent(EnvironmentHelper.Token, Started.Create(),
+            QueueEvent(token, Started.Create(),
             (evt, response) =>
             {
                 try
@@ -162,7 +179,7 @@ namespace Aikido.Zen.Core
             // Schedule heartbeat event every x minutes
             var scheduledHeartBeat = new ScheduledItem
             {
-                Token = EnvironmentHelper.Token,
+                Token = token,
                 EventFactory = ConstructHeartbeat,
                 Interval = Heartbeat.GetNextInterval(),
                 Callback = (evt, response) => HandleHeartbeatResponse(response)
@@ -274,6 +291,13 @@ namespace Aikido.Zen.Core
             {
                 // Cancel any pending operations
                 _cancellationSource.Cancel();
+
+                Task sidequestConfigTask;
+                lock (_sidequestPoller)
+                {
+                    sidequestConfigTask = _sidequestConfigTask;
+                }
+                sidequestConfigTask?.Wait(TimeSpan.FromSeconds(30));
 
                 // Process any remaining events in the queue synchronously
                 while (!_eventQueue.IsEmpty)
@@ -735,6 +759,7 @@ namespace Aikido.Zen.Core
 
         internal Task QueueConfigCheck(long configUpdatedAt)
         {
+            _sidequestPoller.OnConfigUpdated();
             LogHelper.DebugLog(Logger, "Realtime config update received");
 
             if (configUpdatedAt <= _context.Config.ConfigLastUpdated)
@@ -769,6 +794,7 @@ namespace Aikido.Zen.Core
                 _api.Runtime,
                 EnvironmentHelper.Token,
                 QueueConfigCheck,
+                Sidequest.ApplyIpChanges,
                 _cancellationSource.Token);
         }
 

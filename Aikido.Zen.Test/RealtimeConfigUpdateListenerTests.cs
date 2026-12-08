@@ -23,6 +23,7 @@ namespace Aikido.Zen.Test
                 .Setup(api => api.SubscribeToConfigUpdates(
                     It.IsAny<string>(),
                     It.IsAny<Func<long, Task>>(),
+                    It.IsAny<Action<SidequestIpChanges>>(),
                     It.IsAny<CancellationToken>()))
                 .Returns(() =>
                 {
@@ -41,6 +42,7 @@ namespace Aikido.Zen.Test
                 runtimeApi.Object,
                 "test-token",
                 _ => Task.CompletedTask,
+                _ => { },
                 CancellationToken.None);
 
             Assert.That(calls, Is.EqualTo(2));
@@ -56,9 +58,10 @@ namespace Aikido.Zen.Test
                 .Setup(api => api.SubscribeToConfigUpdates(
                     It.IsAny<string>(),
                     It.IsAny<Func<long, Task>>(),
+                    It.IsAny<Action<SidequestIpChanges>>(),
                     It.IsAny<CancellationToken>()))
-                .Returns<string, Func<long, Task>, CancellationToken>(
-                    async (_, onUpdate, cancellationToken) =>
+                .Returns<string, Func<long, Task>, Action<SidequestIpChanges>, CancellationToken>(
+                    async (_, onUpdate, _, cancellationToken) =>
                     {
                         await onUpdate(321);
                         subscribed.TrySetResult(true);
@@ -77,6 +80,7 @@ namespace Aikido.Zen.Test
                     received = configUpdatedAt;
                     return Task.CompletedTask;
                 },
+                _ => { },
                 cancellationSource.Token);
 
             await subscribed.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -100,6 +104,7 @@ namespace Aikido.Zen.Test
                 .Setup(api => api.SubscribeToConfigUpdates(
                     It.IsAny<string>(),
                     It.IsAny<Func<long, Task>>(),
+                    It.IsAny<Action<SidequestIpChanges>>(),
                     It.IsAny<CancellationToken>()))
                 .Returns(() =>
                 {
@@ -113,6 +118,7 @@ namespace Aikido.Zen.Test
                 runtimeApi.Object,
                 "test-token",
                 _ => Task.CompletedTask,
+                _ => { },
                 cancellationSource.Token);
 
             await disconnected.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -124,6 +130,7 @@ namespace Aikido.Zen.Test
                 api => api.SubscribeToConfigUpdates(
                     It.IsAny<string>(),
                     It.IsAny<Func<long, Task>>(),
+                    It.IsAny<Action<SidequestIpChanges>>(),
                     It.IsAny<CancellationToken>()),
                 Times.Once);
         }
@@ -140,12 +147,14 @@ namespace Aikido.Zen.Test
                 runtimeApi.Object,
                 "test-token",
                 _ => Task.CompletedTask,
+                _ => { },
                 cancellationSource.Token);
 
             runtimeApi.Verify(
                 api => api.SubscribeToConfigUpdates(
                     It.IsAny<string>(),
                     It.IsAny<Func<long, Task>>(),
+                    It.IsAny<Action<SidequestIpChanges>>(),
                     It.IsAny<CancellationToken>()),
                 Times.Never);
         }

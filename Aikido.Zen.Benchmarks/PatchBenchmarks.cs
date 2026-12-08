@@ -124,9 +124,15 @@ namespace Aikido.Zen.Benchmarks
                 return Task.FromResult(new ReportingAPIResponse { Success = true });
             }
 
+            public Task<SidequestConfig> GetSidequestConfig(string token, CancellationToken cancellationToken)
+            {
+                return Task.FromResult<SidequestConfig>(null);
+            }
+
             public Task<HttpStatusCode> SubscribeToConfigUpdates(
                 string token,
                 Func<long, Task> onUpdate,
+                Action<SidequestIpChanges> onIpChanges,
                 CancellationToken cancellationToken)
             {
                 return Task.FromResult(HttpStatusCode.Unauthorized);
