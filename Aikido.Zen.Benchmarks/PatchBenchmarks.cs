@@ -3,7 +3,6 @@ using BenchmarkDotNet.Columns;
 using BenchmarkDotNet.Jobs;
 using Aikido.Zen.Core;
 using Aikido.Zen.Core.Api;
-using Aikido.Zen.Core.Models;
 using Aikido.Zen.Core.Sinks;
 using System;
 using System.Net;
@@ -60,9 +59,9 @@ namespace Aikido.Zen.Benchmarks
         [GlobalCleanup]
         public void Cleanup()
         {
-            _httpClient?.Dispose();
             Patcher.Unpatch();
             _agent?.Dispose();
+            _httpClient?.Dispose();
         }
 
         private void SetupAgentAndHttpClient()
@@ -75,13 +74,14 @@ namespace Aikido.Zen.Benchmarks
                 RemoteAddress = "203.0.113.10"
             };
 
-            _agent = Agent.NewInstance(new BenchmarkZenApi());
-            _agent.ClearContext();
-
             _httpClient = new HttpClient(new BenchmarkHttpMessageHandler())
             {
                 BaseAddress = new Uri("https://benchmark.example")
             };
+
+            var api = new ZenApi(new ReportingAPIClient(_httpClient), new RuntimeAPIClient(_httpClient));
+            _agent = Agent.NewInstance(api);
+            _agent.ClearContext();
         }
 
         private sealed class BenchmarkHttpMessageHandler : HttpMessageHandler
@@ -89,47 +89,6 @@ namespace Aikido.Zen.Benchmarks
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
-            }
-        }
-
-        private sealed class BenchmarkZenApi : IZenApi
-        {
-            public IReportingAPIClient Reporting { get; } = new BenchmarkReportingAPIClient();
-
-            public IRuntimeAPIClient Runtime { get; } = new BenchmarkRuntimeAPIClient();
-        }
-
-        private sealed class BenchmarkReportingAPIClient : IReportingAPIClient
-        {
-            public Task<ReportingAPIResponse> ReportAsync(string token, object @event, CancellationToken cancellationToken)
-            {
-                return Task.FromResult(new ReportingAPIResponse { Success = true });
-            }
-
-            public Task<FirewallListsAPIResponse> GetFirewallLists(string token, CancellationToken cancellationToken)
-            {
-                return Task.FromResult(new FirewallListsAPIResponse { Success = true });
-            }
-        }
-
-        private sealed class BenchmarkRuntimeAPIClient : IRuntimeAPIClient
-        {
-            public Task<ConfigLastUpdatedAPIResponse> GetConfigLastUpdated(string token, CancellationToken cancellationToken)
-            {
-                return Task.FromResult(new ConfigLastUpdatedAPIResponse { Success = true });
-            }
-
-            public Task<ReportingAPIResponse> GetConfig(string token, CancellationToken cancellationToken)
-            {
-                return Task.FromResult(new ReportingAPIResponse { Success = true });
-            }
-
-            public Task<HttpStatusCode> SubscribeToConfigUpdates(
-                string token,
-                Func<long, Task> onUpdate,
-                CancellationToken cancellationToken)
-            {
-                return Task.FromResult(HttpStatusCode.Unauthorized);
             }
         }
     }

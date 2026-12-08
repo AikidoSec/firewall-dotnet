@@ -20,6 +20,7 @@ namespace Aikido.Zen.Core.Realtime
             IRuntimeAPIClient runtimeApi,
             string token,
             Func<long, Task> onUpdate,
+            Action<SidequestIpChanges> onIpChanges,
             CancellationToken cancellationToken)
         {
             var random = new Random();
@@ -35,6 +36,7 @@ namespace Aikido.Zen.Core.Realtime
                         var statusCode = await runtimeApi.SubscribeToConfigUpdates(
                             token,
                             onUpdate,
+                            onIpChanges,
                             cancellationToken).ConfigureAwait(false);
 
                         if (statusCode == HttpStatusCode.Unauthorized ||

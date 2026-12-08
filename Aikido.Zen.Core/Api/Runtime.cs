@@ -61,9 +61,26 @@ namespace Aikido.Zen.Core.Api
             }
         }
 
+        public async Task<SidequestConfigResponse> GetSidequestConfig(string token, CancellationToken cancellationToken)
+        {
+            using (var request = APIHelper.CreateRequest(token, new Uri(EnvironmentHelper.AikidoUrl),
+                "/api/runtime/sidequest/config", HttpMethod.Get))
+            using (var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false))
+            {
+                if (response.StatusCode != HttpStatusCode.OK)
+                {
+                    return null;
+                }
+
+                var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                return JsonSerializer.Deserialize<SidequestConfigResponse>(json, ZenApi.JsonSerializerOptions);
+            }
+        }
+
         public async Task<HttpStatusCode> SubscribeToConfigUpdates(
             string token,
             Func<long, Task> onUpdate,
+            Action<SidequestIpChanges> onIpChanges,
             CancellationToken cancellationToken)
         {
             using (var request = APIHelper.CreateRequest(
@@ -104,20 +121,25 @@ namespace Aikido.Zen.Core.Api
                                 return response.StatusCode;
                             }
 
-                            if (!parser.TryProcessLine(line, out var eventName, out var data) ||
-                                eventName != "config-updated")
+                            if (!parser.TryProcessLine(line, out var eventName, out var data))
                             {
                                 continue;
                             }
 
                             try
                             {
-                                var payload = JsonSerializer.Deserialize<ConfigLastUpdatedAPIResponse>(
-                                    data,
-                                    ZenApi.JsonSerializerOptions);
-                                if (payload != null)
+                                if (eventName == "sidequest-ips-changed")
                                 {
-                                    await onUpdate(payload.ConfigUpdatedAt).ConfigureAwait(false);
+                                    var changes = JsonSerializer.Deserialize<SidequestIpChanges>(data, ZenApi.JsonSerializerOptions);
+                                    onIpChanges(changes);
+                                }
+                                else if (eventName == "config-updated")
+                                {
+                                    var payload = JsonSerializer.Deserialize<ConfigLastUpdatedAPIResponse>(data, ZenApi.JsonSerializerOptions);
+                                    if (payload != null)
+                                    {
+                                        await onUpdate(payload.ConfigUpdatedAt).ConfigureAwait(false);
+                                    }
                                 }
                             }
                             catch (JsonException ex)
