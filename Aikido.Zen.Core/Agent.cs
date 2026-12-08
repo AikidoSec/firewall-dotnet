@@ -32,9 +32,7 @@ namespace Aikido.Zen.Core
         private readonly Task _backgroundTask;
         private readonly ConcurrentDictionary<string, ScheduledItem> _scheduledEvents;
         private Task _realtimeConfigTask;
-        private Task _sidequestConfigTask;
-        private readonly SidequestConfigPoller _sidequestPoller;
-        internal SidequestState Sidequest { get; } = new SidequestState();
+        internal SidequestService Sidequest { get; }
         private int _configCheckRequested;
         internal long _nextRealtimeConfigRefreshAllowedAt;
         internal long _nextPeriodicConfigRefreshAt;
@@ -117,12 +115,10 @@ namespace Aikido.Zen.Core
         internal Agent(IZenApi api)
         {
             _api = api ?? throw new ArgumentNullException(nameof(api));
-            _sidequestPoller = new SidequestConfigPoller(_api.Runtime, Sidequest,
-                TimeSpan.FromSeconds(PeriodicConfigRefreshIntervalSeconds),
-                TimeSpan.FromSeconds(RealtimeConfigRefreshThrottleSeconds));
             _eventQueue = new ConcurrentQueue<QueuedItem>();
             _scheduledEvents = new ConcurrentDictionary<string, ScheduledItem>();
             _cancellationSource = new CancellationTokenSource();
+            Sidequest = new SidequestService(_api.Runtime, _cancellationSource.Token);
             _context = new AgentContext();
             _attackWaveDetector = new AttackWaveDetector();
             _nextPeriodicConfigRefreshAt =
@@ -148,14 +144,7 @@ namespace Aikido.Zen.Core
 
             LogHelper.InfoLog(Logger, "Found token, reporting enabled!");
 
-            lock (_sidequestPoller)
-            {
-                if (_sidequestConfigTask == null && !_cancellationSource.IsCancellationRequested)
-                {
-                    var cancellationToken = _cancellationSource.Token;
-                    _sidequestConfigTask = Task.Run(() => _sidequestPoller.RunAsync(token, cancellationToken));
-                }
-            }
+            Sidequest.Start(token);
 
             // send started event
             QueueEvent(token, Started.Create(),
@@ -292,12 +281,7 @@ namespace Aikido.Zen.Core
                 // Cancel any pending operations
                 _cancellationSource.Cancel();
 
-                Task sidequestConfigTask;
-                lock (_sidequestPoller)
-                {
-                    sidequestConfigTask = _sidequestConfigTask;
-                }
-                sidequestConfigTask?.Wait(TimeSpan.FromSeconds(30));
+                Sidequest.Completion.Wait(TimeSpan.FromSeconds(30));
 
                 // Process any remaining events in the queue synchronously
                 while (!_eventQueue.IsEmpty)
@@ -759,7 +743,7 @@ namespace Aikido.Zen.Core
 
         internal Task QueueConfigCheck(long configUpdatedAt)
         {
-            _sidequestPoller.OnConfigUpdated();
+            Sidequest.OnConfigUpdated();
             LogHelper.DebugLog(Logger, "Realtime config update received");
 
             if (configUpdatedAt <= _context.Config.ConfigLastUpdated)
