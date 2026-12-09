@@ -23,8 +23,8 @@
     <file src="../README.md" target="README.md" />
     <file src="Aikido.Zen.DotNetFramework.targets" target="Build\" />
     <file src="FodyWeavers.xml" target="Build\" />
-    <file src="bin\Release\net48\libraries\libzen_internals_x86_64-pc-windows-gnu.dll" target="Build\libraries\" />
-    <file src="bin\Release\net48\libraries\libzen_internals_x86_64-pc-windows-gnu.dll.sha256sum" target="Build\libraries\" />
+    <file src="../Aikido.Zen.Core/libraries/runtimes/win-x64/native/zen_internals.dll" target="Build\libraries\" />
+    <file src="../Aikido.Zen.Core/libraries/runtimes/win-x64/native/zen_internals.dll.sha256sum" target="Build\libraries\" />
     <file src="bin\Release\net461\Aikido.Zen.DotNetFramework.dll" target="lib\net461" />
     <file src="bin\Release\net461\Aikido.Zen.DotNetFramework.pdb" target="lib\net461" />
     <file src="bin\Release\net47\Aikido.Zen.DotNetFramework.dll" target="lib\net47" />

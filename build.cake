@@ -22,19 +22,13 @@ var librariesDir = $"./{projectName}/libraries";
 var downloadRetries = Argument("downloadRetries", 10);
 var downloadRetryDelaySeconds = Argument("downloadRetryDelaySeconds", 2);
 
-var filesToDownload = new string[] {
-    "libzen_internals_aarch64-apple-darwin.dylib",
-    "libzen_internals_aarch64-apple-darwin.dylib.sha256sum",
-    "libzen_internals_aarch64-unknown-linux-gnu.so",
-    "libzen_internals_aarch64-unknown-linux-gnu.so.sha256sum",
-    "libzen_internals_aarch64-pc-windows-msvc.dll",
-    "libzen_internals_aarch64-pc-windows-msvc.dll.sha256sum",
-    "libzen_internals_x86_64-apple-darwin.dylib",
-    "libzen_internals_x86_64-apple-darwin.dylib.sha256sum",
-    "libzen_internals_x86_64-pc-windows-gnu.dll",
-    "libzen_internals_x86_64-pc-windows-gnu.dll.sha256sum",
-    "libzen_internals_x86_64-unknown-linux-gnu.so",
-    "libzen_internals_x86_64-unknown-linux-gnu.so.sha256sum"
+var nativeLibraries = new[] {
+    (Rid: "linux-x64", Asset: "libzen_internals_x86_64-unknown-linux-gnu.so", Library: "libzen_internals.so"),
+    (Rid: "linux-arm64", Asset: "libzen_internals_aarch64-unknown-linux-gnu.so", Library: "libzen_internals.so"),
+    (Rid: "osx-x64", Asset: "libzen_internals_x86_64-apple-darwin.dylib", Library: "libzen_internals.dylib"),
+    (Rid: "osx-arm64", Asset: "libzen_internals_aarch64-apple-darwin.dylib", Library: "libzen_internals.dylib"),
+    (Rid: "win-x64", Asset: "libzen_internals_x86_64-pc-windows-gnu.dll", Library: "zen_internals.dll"),
+    (Rid: "win-arm64", Asset: "libzen_internals_aarch64-pc-windows-msvc.dll", Library: "zen_internals.dll"),
 };
 
 Task("Clean")
@@ -50,55 +44,72 @@ Task("DownloadLibraries")
     .Does(() =>
     {
         EnsureDirectoryExists(librariesDir);
-        // check if the same version is already downloaded
-        var files = GetFiles($"{librariesDir}/**/*.sha256sum");
-        if (files.Count > 0)
+        var downloadPath = $"{librariesDir}/{Guid.NewGuid():N}.tmp";
+        try
         {
-            var file = files.First();
-            var content = System.IO.File.ReadAllText(file.FullPath);
-            var currVersion = content.Split('-')[1];
-            if (currVersion == zenInternalsVersion)
+            foreach (var (rid, asset, library) in nativeLibraries)
             {
-                Information("Libraries already downloaded. skipping download.");
-                return;
-            }
-        }
+                var nativeDir = $"{librariesDir}/runtimes/{rid}/native";
+                EnsureDirectoryExists(nativeDir);
+                var libraryPath = $"{nativeDir}/{library}";
+                Download($"{asset}.sha256sum", downloadPath);
+                var expectedHash = System.IO.File.ReadAllText(downloadPath).Trim().Split(' ')[0];
 
-        foreach (var file in filesToDownload)
-        {
-            var url = $"{baseUrl}{file}";
-            var destination = $"{librariesDir}/{file}";
-            Exception lastException = null;
-
-            for (var attempt = 1; attempt <= downloadRetries; attempt++)
-            {
-                try
+                if (!FileExists(libraryPath) || !MatchesSha256(libraryPath, expectedHash))
                 {
-                    Information($"Downloading {url}. Attempt {attempt}/{downloadRetries}.");
-                    DownloadFile(url, destination);
-                    lastException = null;
-                    break;
-                }
-                catch (Exception ex)
-                {
-                    lastException = ex;
-                    if (attempt == downloadRetries)
+                    Download(asset, downloadPath);
+                    if (!MatchesSha256(downloadPath, expectedHash))
                     {
-                        break;
+                        throw new Exception($"SHA-256 mismatch for {asset} from Zen Internals {zenInternalsVersion}.");
                     }
-
-                    Warning($"Download failed for {url}. Error: {ex.Message}. Retrying in {downloadRetryDelaySeconds}s.");
-                    System.Threading.Thread.Sleep(TimeSpan.FromSeconds(downloadRetryDelaySeconds * attempt));
+                    System.IO.File.Move(downloadPath, libraryPath, overwrite: true);
                 }
-            }
 
-            if (lastException != null)
-            {
-                throw new Exception($"Failed to download {url} after {downloadRetries} attempts.", lastException);
+                System.IO.File.WriteAllText(downloadPath, $"{expectedHash}  {library}\n");
+                System.IO.File.Move(downloadPath, $"{libraryPath}.sha256sum", overwrite: true);
             }
         }
-        Information("DownloadLibraries task completed successfully.");
+        finally
+        {
+            System.IO.File.Delete(downloadPath);
+        }
     });
+
+bool MatchesSha256(string path, string expectedHash) =>
+    string.Equals(CalculateFileHash(path, HashAlgorithm.SHA256).ToHex(), expectedHash, StringComparison.OrdinalIgnoreCase);
+
+void Download(string file, string destination)
+{
+    var url = $"{baseUrl}{file}";
+    Exception lastException = null;
+
+    for (var attempt = 1; attempt <= downloadRetries; attempt++)
+    {
+        try
+        {
+            Information($"Downloading {url}. Attempt {attempt}/{downloadRetries}.");
+            DownloadFile(url, destination);
+            lastException = null;
+            break;
+        }
+        catch (Exception ex)
+        {
+            lastException = ex;
+            if (attempt == downloadRetries)
+            {
+                break;
+            }
+
+            Warning($"Download failed for {url}. Error: {ex.Message}. Retrying in {downloadRetryDelaySeconds}s.");
+            System.Threading.Thread.Sleep(TimeSpan.FromSeconds(downloadRetryDelaySeconds * attempt));
+        }
+    }
+
+    if (lastException != null)
+    {
+        throw new Exception($"Failed to download {url} after {downloadRetries} attempts.", lastException);
+    }
+}
 
 Task("Restore")
     .Does(() =>

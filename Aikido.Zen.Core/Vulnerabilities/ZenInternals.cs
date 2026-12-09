@@ -12,55 +12,13 @@ namespace Aikido.Zen.Core.Vulnerabilities
     /// </summary>
     internal static partial class ZenInternals
     {
-
-
         private static byte[] UTF8Bytes(string str)
         {
             return Encoding.UTF8.GetBytes(str);
         }
 
-        [DllImport("libraries/libzen_internals_x86_64-pc-windows-gnu.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint = "detect_sql_injection")]
-        private static extern int detect_sql_injection_windows_x86_64(
-            [In] byte[] query,
-            UIntPtr query_length,
-            [In] byte[] userinput,
-            UIntPtr userinput_length,
-            int dialect);
-
-        [DllImport("libraries/libzen_internals_aarch64-pc-windows-msvc.dll", CallingConvention = CallingConvention.Cdecl, EntryPoint = "detect_sql_injection")]
-        private static extern int detect_sql_injection_windows_arm64(
-            [In] byte[] query,
-            UIntPtr query_length,
-            [In] byte[] userinput,
-            UIntPtr userinput_length,
-            int dialect);
-
-        [DllImport("libraries/libzen_internals_aarch64-apple-darwin.dylib", CallingConvention = CallingConvention.Cdecl, EntryPoint = "detect_sql_injection")]
-        private static extern int detect_sql_injection_osx_arm64(
-            [In] byte[] query,
-            UIntPtr query_length,
-            [In] byte[] userinput,
-            UIntPtr userinput_length,
-            int dialect);
-
-        [DllImport("libraries/libzen_internals_x86_64-apple-darwin.dylib", CallingConvention = CallingConvention.Cdecl, EntryPoint = "detect_sql_injection")]
-        private static extern int detect_sql_injection_osx_x86_64(
-            [In] byte[] query,
-            UIntPtr query_length,
-            [In] byte[] userinput,
-            UIntPtr userinput_length,
-            int dialect);
-
-        [DllImport("libraries/libzen_internals_aarch64-unknown-linux-gnu.so", CallingConvention = CallingConvention.Cdecl, EntryPoint = "detect_sql_injection")]
-        private static extern int detect_sql_injection_linux_arm64(
-            [In] byte[] query,
-            UIntPtr query_length,
-            [In] byte[] userinput,
-            UIntPtr userinput_length,
-            int dialect);
-
-        [DllImport("libraries/libzen_internals_x86_64-unknown-linux-gnu.so", CallingConvention = CallingConvention.Cdecl, EntryPoint = "detect_sql_injection")]
-        private static extern int detect_sql_injection_linux_x86_64(
+        [DllImport("zen_internals", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int detect_sql_injection(
             [In] byte[] query,
             UIntPtr query_length,
             [In] byte[] userinput,
@@ -85,76 +43,9 @@ namespace Aikido.Zen.Core.Vulnerabilities
             var queryBytes = UTF8Bytes(query);
             var userInputBytes = UTF8Bytes(userInput);
 
-            int result;
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            {
-                if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
-                {
-                    result = detect_sql_injection_windows_arm64(
-                        queryBytes,
-                        (UIntPtr)queryBytes.Length,
-                        userInputBytes,
-                        (UIntPtr)userInputBytes.Length,
-                        dialect);
-                }
-                else
-                {
-                    result = detect_sql_injection_windows_x86_64(
-                        queryBytes,
-                        (UIntPtr)queryBytes.Length,
-                        userInputBytes,
-                        (UIntPtr)userInputBytes.Length,
-                        dialect);
-                }
-            }
-            else if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
-            {
-                // check if arm64 or x86_64
-                if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
-                {
-                    result = detect_sql_injection_osx_arm64(
-                        queryBytes,
-                        (UIntPtr)queryBytes.Length,
-                        userInputBytes,
-                        (UIntPtr)userInputBytes.Length,
-                        dialect);
-                }
-                else
-                {
-                    result = detect_sql_injection_osx_x86_64(
-                        queryBytes,
-                        (UIntPtr)queryBytes.Length,
-                        userInputBytes,
-                        (UIntPtr)userInputBytes.Length,
-                        dialect);
-                }
-            }
-            else if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-            {
-                // check if arm64 or x86_64
-                if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
-                {
-                    result = detect_sql_injection_linux_arm64(
-                        queryBytes,
-                        (UIntPtr)queryBytes.Length,
-                        userInputBytes,
-                        (UIntPtr)userInputBytes.Length,
-                        dialect);
-                }
-                else
-                {
-                    result = detect_sql_injection_linux_x86_64(
-                        queryBytes,
-                        (UIntPtr)queryBytes.Length,
-                        userInputBytes,
-                        (UIntPtr)userInputBytes.Length,
-                        dialect);
-                }
-            }
-            else
-            {
-                throw new PlatformNotSupportedException("Unsupported platform");
-            }
+            var result = detect_sql_injection(
+                queryBytes, (UIntPtr)queryBytes.Length,
+                userInputBytes, (UIntPtr)userInputBytes.Length, dialect);
 
             switch (result)
             {
