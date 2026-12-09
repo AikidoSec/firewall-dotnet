@@ -12,9 +12,8 @@ namespace Aikido.Zen.Core.Vulnerabilities
     /// </summary>
     internal static partial class ZenInternals
     {
-        private static readonly bool UseMuslX64 = RuntimeInformation.ProcessArchitecture == Architecture.X64 &&
-            AppContext.GetData("RUNTIME_IDENTIFIER") is string rid &&
-            (rid == "linux-musl-x64" || rid.StartsWith("alpine", StringComparison.Ordinal));
+        private static readonly bool UseMusl = AppContext.GetData("RUNTIME_IDENTIFIER") is string rid &&
+            (rid.StartsWith("linux-musl-", StringComparison.Ordinal) || rid.StartsWith("alpine", StringComparison.Ordinal));
 
         private static byte[] UTF8Bytes(string str)
         {
@@ -55,6 +54,14 @@ namespace Aikido.Zen.Core.Vulnerabilities
 
         [DllImport("libraries/libzen_internals_aarch64-unknown-linux-gnu.so", CallingConvention = CallingConvention.Cdecl, EntryPoint = "detect_sql_injection")]
         private static extern int detect_sql_injection_linux_arm64(
+            [In] byte[] query,
+            UIntPtr query_length,
+            [In] byte[] userinput,
+            UIntPtr userinput_length,
+            int dialect);
+
+        [DllImport("libraries/libzen_internals_aarch64-unknown-linux-musl.so", CallingConvention = CallingConvention.Cdecl, EntryPoint = "detect_sql_injection")]
+        private static extern int detect_sql_injection_linux_musl_arm64(
             [In] byte[] query,
             UIntPtr query_length,
             [In] byte[] userinput,
@@ -141,33 +148,19 @@ namespace Aikido.Zen.Core.Vulnerabilities
             }
             else if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
             {
-                // check if arm64 or x86_64
+                var queryLength = (UIntPtr)queryBytes.Length;
+                var inputLength = (UIntPtr)userInputBytes.Length;
                 if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
                 {
-                    result = detect_sql_injection_linux_arm64(
-                        queryBytes,
-                        (UIntPtr)queryBytes.Length,
-                        userInputBytes,
-                        (UIntPtr)userInputBytes.Length,
-                        dialect);
-                }
-                else if (UseMuslX64)
-                {
-                    result = detect_sql_injection_linux_musl_x86_64(
-                        queryBytes,
-                        (UIntPtr)queryBytes.Length,
-                        userInputBytes,
-                        (UIntPtr)userInputBytes.Length,
-                        dialect);
+                    result = UseMusl
+                        ? detect_sql_injection_linux_musl_arm64(queryBytes, queryLength, userInputBytes, inputLength, dialect)
+                        : detect_sql_injection_linux_arm64(queryBytes, queryLength, userInputBytes, inputLength, dialect);
                 }
                 else
                 {
-                    result = detect_sql_injection_linux_x86_64(
-                        queryBytes,
-                        (UIntPtr)queryBytes.Length,
-                        userInputBytes,
-                        (UIntPtr)userInputBytes.Length,
-                        dialect);
+                    result = UseMusl
+                        ? detect_sql_injection_linux_musl_x86_64(queryBytes, queryLength, userInputBytes, inputLength, dialect)
+                        : detect_sql_injection_linux_x86_64(queryBytes, queryLength, userInputBytes, inputLength, dialect);
                 }
             }
             else
