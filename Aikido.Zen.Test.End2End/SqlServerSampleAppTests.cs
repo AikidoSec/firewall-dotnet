@@ -21,7 +21,7 @@ public class SqlServerSampleAppTests : WebApplicationTestBase
         var factory = new WebApplicationFactory<SqlServerStartup>()
             .WithWebHostBuilder(builder =>
             {
-                builder.UseMockZenApi(MockServerClient);
+                ConfigureMockZenApi(builder);
                 builder.ConfigureAppConfiguration((context, config) =>
                 {
                     foreach (var envVar in SampleAppEnvironmentVariables)

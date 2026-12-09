@@ -24,6 +24,8 @@ namespace Aikido.Zen.Test.End2End
         protected const int MockServerPort = 3000;
         private readonly List<IAsyncDisposable> _sampleAppFactories = new();
 
+        protected void ConfigureMockZenApi(IWebHostBuilder builder) => builder.UseMockZenApi(MockServerClient);
+
         protected static long SqlInspectionCount() => Agent.Instance.Context.Stats.Operations.Values
             .Where(stats => stats.Kind == "sql_op").Sum(stats => stats.Total);
 

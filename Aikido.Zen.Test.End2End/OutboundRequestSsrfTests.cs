@@ -137,7 +137,7 @@ namespace Aikido.Zen.Test.End2End
             return DisposeAfterTest(new WebApplicationFactory<SQLiteStartup>()
                 .WithWebHostBuilder(builder =>
                 {
-                    builder.UseMockZenApi(MockServerClient);
+                    ConfigureMockZenApi(builder);
                     builder.ConfigureAppConfiguration((_, _) =>
                     {
                         foreach (var envVar in SampleAppEnvironmentVariables)
