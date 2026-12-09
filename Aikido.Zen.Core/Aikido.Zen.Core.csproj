@@ -20,8 +20,7 @@
   <!-- Version is now managed centrally in Directory.Build.props -->
 
   <Target Name="SelectZenNativeAssets" BeforeTargets="AssignTargetPaths">
-    <PickBestRid Condition="!Exists('libraries/runtimes/$(ZenNativeRid)/native')"
-                 TargetRid="$(ZenNativeRid)"
+    <PickBestRid TargetRid="$(ZenNativeRid)"
                  RuntimeGraphPath="$(RuntimeIdentifierGraphPath)"
                  SupportedRids="linux-x64;linux-arm64;linux-musl-x64;linux-musl-arm64;osx-x64;osx-arm64;win-x64;win-arm64">
       <Output TaskParameter="MatchingRid" PropertyName="ZenNativeRid" />
