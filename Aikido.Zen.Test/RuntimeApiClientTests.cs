@@ -1,5 +1,7 @@
 using Aikido.Zen.Core.Api;
 using Aikido.Zen.Core.Helpers;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Moq;
 using Moq.Protected;
 using NUnit.Framework;
@@ -7,16 +9,18 @@ using System;
 using System.Net;
 using System.Net.Http;
 using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace Aikido.Zen.Test
 {
+    [NonParallelizable]
     public class RuntimeApiClientTests
     {
         private Mock<HttpMessageHandler> _handlerMock;
         private RuntimeAPIClient _runtimeApiClient;
+        private WebApplication? _sidequestServer;
+        private string? _previousEndpoint;
 
         [SetUp]
         public void Setup()
@@ -24,7 +28,26 @@ namespace Aikido.Zen.Test
             _handlerMock = new Mock<HttpMessageHandler>();
             var httpClient = new HttpClient(_handlerMock.Object);
             httpClient.Timeout = TimeSpan.FromMilliseconds(5000);
-            _runtimeApiClient = new RuntimeAPIClient(httpClient, new HttpMessageInvoker(_handlerMock.Object));
+            _runtimeApiClient = new RuntimeAPIClient(httpClient);
+        }
+
+        private async Task StartSidequestServer(Action<WebApplication> configure)
+        {
+            _previousEndpoint = Environment.GetEnvironmentVariable("AIKIDO_ENDPOINT");
+            _sidequestServer = WebApplication.CreateSlimBuilder().Build();
+            configure(_sidequestServer);
+            _sidequestServer.Urls.Add("http://127.0.0.1:0");
+            await _sidequestServer.StartAsync();
+            Environment.SetEnvironmentVariable("AIKIDO_ENDPOINT", _sidequestServer.Urls.Single());
+        }
+
+        [TearDown]
+        public async Task StopSidequestServer()
+        {
+            if (_sidequestServer == null) return;
+            Environment.SetEnvironmentVariable("AIKIDO_ENDPOINT", _previousEndpoint);
+            await _sidequestServer.DisposeAsync();
+            _sidequestServer = null;
         }
 
         [Test]
@@ -321,24 +344,17 @@ namespace Aikido.Zen.Test
         [TestCase(null)]
         public async Task SidequestLookupSendsRequestFieldsAndDecodesDecoyBody(string? userId)
         {
-            string? json = null;
-            _handlerMock.Protected().Setup<Task<HttpResponseMessage>>("SendAsync",
-                ItExpr.Is<HttpRequestMessage>(r => r.Method == HttpMethod.Post &&
-                    r.RequestUri!.AbsolutePath == "/api/runtime/sidequest/response"),
-                ItExpr.IsAny<CancellationToken>())
-                .Returns<HttpRequestMessage, CancellationToken>(async (request, _) =>
-                {
-                    json = await request.Content!.ReadAsStringAsync();
-                    return new HttpResponseMessage(HttpStatusCode.OK)
-                    {
-                        Content = new StringContent("""{"kind":"decoy","status":200,"headers":{},"bodyBase64":"AAH/"}""")
-                    };
-                });
+            Dictionary<string, string>? fields = null;
+            await StartSidequestServer(app => app.MapPost("/api/runtime/sidequest/response", async (HttpRequest request) =>
+            {
+                fields = await request.ReadFromJsonAsync<Dictionary<string, string>>();
+                return Results.Text("""{"kind":"decoy","status":200,"headers":{},"bodyBase64":"AAH/"}""", "application/json");
+            }));
             var response = await _runtimeApiClient.GetSidequestResponse("test-token", "192.0.2.1", userId,
                 "PATCH", "/a%2fb", CancellationToken.None);
             var expected = new Dictionary<string, string> { ["ipAddress"] = "192.0.2.1", ["method"] = "PATCH", ["path"] = "/a%2fb" };
             if (userId != null) expected.Add("userId", userId);
-            Assert.That(JsonSerializer.Deserialize<Dictionary<string, string>>(json!), Is.EqualTo(expected));
+            Assert.That(fields, Is.EqualTo(expected));
             Assert.That(response, Is.TypeOf<SidequestDecoy>());
             Assert.That(((SidequestDecoy)response).Body, Is.EqualTo(new byte[] { 0, 1, 255 }));
         }
@@ -352,9 +368,8 @@ namespace Aikido.Zen.Test
         [TestCase(HttpStatusCode.OK, """{"kind":"form","continuationId":"example","bodyFields":[null]}""")]
         public async Task SidequestLookupReturnsNullOnAMissOrInvalidReply(HttpStatusCode status, string json)
         {
-            _handlerMock.Protected().Setup<Task<HttpResponseMessage>>("SendAsync",
-                ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
-                .ReturnsAsync(new HttpResponseMessage(status) { Content = new StringContent(json) });
+            await StartSidequestServer(app => app.MapPost("/api/runtime/sidequest/response",
+                () => Results.Text(json, "application/json", statusCode: (int)status)));
             var action = await _runtimeApiClient.GetSidequestResponse("test-token", "192.0.2.1", null, "GET", "/demo", CancellationToken.None);
             Assert.That(action, Is.Null);
         }
@@ -368,14 +383,12 @@ namespace Aikido.Zen.Test
             const int limit = 2 * 1024 * 1024;
             var json = """{"kind":"decoy","status":200,"headers":{}}""".PadRight(limit + extraBytes);
             var bytes = Encoding.UTF8.GetBytes(json);
-            _handlerMock.Protected().Setup<Task<HttpResponseMessage>>("SendAsync",
-                ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
-                .ReturnsAsync(() =>
-                {
-                    var content = new ByteArrayContent(bytes);
-                    content.Headers.ContentLength = sendContentLength ? bytes.Length : null;
-                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
-                });
+            await StartSidequestServer(app => app.MapPost("/api/runtime/sidequest/{action}", async (HttpContext http) =>
+            {
+                if (sendContentLength) http.Response.ContentLength = bytes.Length;
+                await http.Response.StartAsync();
+                await http.Response.Body.WriteAsync(bytes);
+            }));
             var lookup = await _runtimeApiClient.GetSidequestResponse("test-token", "192.0.2.1", null, "GET", "/demo", CancellationToken.None);
             var submit = await _runtimeApiClient.SubmitSidequestForm("test-token", "192.0.2.1", "form", new Dictionary<string, object>(), CancellationToken.None);
 
@@ -388,9 +401,7 @@ namespace Aikido.Zen.Test
         public async Task FormContinuationIsAnActionOnlyOnLookup()
         {
             const string json = """{"kind":"form","continuationId":"example","bodyFields":["answer"],"bodyBase64":"unused"}""";
-            _handlerMock.Protected().Setup<Task<HttpResponseMessage>>("SendAsync",
-                ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
-                .ReturnsAsync(() => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json) });
+            await StartSidequestServer(app => app.MapPost("/api/runtime/sidequest/{action}", () => Results.Text(json, "application/json")));
 
             var action = await _runtimeApiClient.GetSidequestResponse("test-token", "192.0.2.1", null, "POST", "/form", CancellationToken.None);
             Assert.That(action, Is.TypeOf<SidequestFormContinuation>());

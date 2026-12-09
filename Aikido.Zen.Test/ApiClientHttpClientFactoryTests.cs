@@ -49,14 +49,5 @@ namespace Aikido.Zen.Test
 
             Assert.That(ex!.ParamName, Is.EqualTo("httpClient"));
         }
-
-        [Test]
-        public void RuntimeApiClient_Constructor_WithNullSidequestTransport_ThrowsArgumentNullException()
-        {
-            using var httpClient = new HttpClient();
-            var ex = Assert.Throws<ArgumentNullException>(() => new RuntimeAPIClient(httpClient, null!));
-
-            Assert.That(ex!.ParamName, Is.EqualTo("sidequestTransport"));
-        }
     }
 }

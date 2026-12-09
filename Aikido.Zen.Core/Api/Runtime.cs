@@ -19,7 +19,6 @@ namespace Aikido.Zen.Core.Api
         private const int MaxSidequestResponseBytes = 2 * 1024 * 1024;
         private static readonly TimeSpan SseReadTimeout = TimeSpan.FromSeconds(70);
         private readonly HttpClient _httpClient;
-        private readonly HttpMessageInvoker _sidequestTransport;
         private static readonly JsonSerializerOptions SidequestJsonOptions = new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -27,21 +26,16 @@ namespace Aikido.Zen.Core.Api
         };
 
         // These calls run inside an app request. Using the handler directly keeps them out of the app's outbound HTTP sinks.
-        private static readonly HttpMessageInvoker DefaultSidequestTransport = new HttpMessageInvoker(new HttpClientHandler
+        private static readonly HttpMessageInvoker SidequestTransport = new HttpMessageInvoker(new HttpClientHandler
         {
             AllowAutoRedirect = false,
             UseCookies = false,
             AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
         });
 
-        public RuntimeAPIClient(HttpClient httpClient) : this(httpClient, DefaultSidequestTransport)
-        {
-        }
-
-        internal RuntimeAPIClient(HttpClient httpClient, HttpMessageInvoker sidequestTransport)
+        public RuntimeAPIClient(HttpClient httpClient)
         {
             _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
-            _sidequestTransport = sidequestTransport ?? throw new ArgumentNullException(nameof(sidequestTransport));
         }
 
         public async Task<ConfigLastUpdatedAPIResponse> GetConfigLastUpdated(string token, CancellationToken cancellationToken)
@@ -114,11 +108,11 @@ namespace Aikido.Zen.Core.Api
             return action as SidequestDecoy;
         }
 
-        private async Task<SidequestAction> PostSidequest(string token, string path, object payload, CancellationToken cancellationToken)
+        private static async Task<SidequestAction> PostSidequest(string token, string path, object payload, CancellationToken cancellationToken)
         {
             var content = new StringContent(JsonSerializer.Serialize(payload, SidequestJsonOptions), Encoding.UTF8, "application/json");
             using (var request = APIHelper.CreateRequest(token, new Uri(EnvironmentHelper.AikidoUrl), path, HttpMethod.Post, content))
-            using (var response = await _sidequestTransport.SendAsync(request, cancellationToken).ConfigureAwait(false))
+            using (var response = await SidequestTransport.SendAsync(request, cancellationToken).ConfigureAwait(false))
             {
                 if (response.StatusCode != HttpStatusCode.OK)
                 {
