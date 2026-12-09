@@ -82,7 +82,8 @@ namespace Aikido.Zen.Core
                     if (_instance == null)
                     {
                         var reportingHttpClient = ApiClientHttpClientFactory.Create();
-                        NewInstance(new ZenApi(new ReportingAPIClient(reportingHttpClient), new RuntimeAPIClient()));
+                        var runtimeHttpClient = ApiClientHttpClientFactory.Create();
+                        NewInstance(new ZenApi(new ReportingAPIClient(reportingHttpClient), new RuntimeAPIClient(runtimeHttpClient)));
                     }
 
                     return _instance;

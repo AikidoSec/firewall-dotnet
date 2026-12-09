@@ -57,7 +57,7 @@ namespace Aikido.Zen.DotNetCore
                 });
                 _services.AddTransient<IRuntimeAPIClient>(provider =>
                 {
-                    return new RuntimeAPIClient();
+                    return new RuntimeAPIClient(ApiClientHttpClientFactory.Create());
                 });
             }
             _services.AddTransient<IZenApi, ZenApi>();
@@ -168,7 +168,7 @@ namespace Aikido.Zen.DotNetCore
             });
             services.AddTransient<IRuntimeAPIClient>(provider =>
             {
-                return new RuntimeAPIClient();
+                return new RuntimeAPIClient(ApiClientHttpClientFactory.Create());
             });
             services.AddTransient<IZenApi, ZenApi>();
             return services;

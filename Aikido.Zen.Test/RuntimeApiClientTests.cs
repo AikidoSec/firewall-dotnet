@@ -24,7 +24,7 @@ namespace Aikido.Zen.Test
             _handlerMock = new Mock<HttpMessageHandler>();
             var httpClient = new HttpClient(_handlerMock.Object);
             httpClient.Timeout = TimeSpan.FromMilliseconds(5000);
-            _runtimeApiClient = new RuntimeAPIClient(httpClient);
+            _runtimeApiClient = new RuntimeAPIClient(httpClient, new HttpMessageInvoker(_handlerMock.Object));
         }
 
         [Test]
@@ -376,11 +376,8 @@ namespace Aikido.Zen.Test
                     content.Headers.ContentLength = sendContentLength ? bytes.Length : null;
                     return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
                 });
-            using var client = new HttpClient(_handlerMock.Object) { MaxResponseContentBufferSize = 1024 };
-            var runtime = new RuntimeAPIClient(client);
-
-            var lookup = await runtime.GetSidequestResponse("test-token", "192.0.2.1", null, "GET", "/demo", CancellationToken.None);
-            var submit = await runtime.SubmitSidequestForm("test-token", "192.0.2.1", "form", new Dictionary<string, object>(), CancellationToken.None);
+            var lookup = await _runtimeApiClient.GetSidequestResponse("test-token", "192.0.2.1", null, "GET", "/demo", CancellationToken.None);
+            var submit = await _runtimeApiClient.SubmitSidequestForm("test-token", "192.0.2.1", "form", new Dictionary<string, object>(), CancellationToken.None);
 
             var expectedType = extraBytes == 0 ? typeof(SidequestDecoy) : null;
             Assert.That(lookup?.GetType(), Is.EqualTo(expectedType));
