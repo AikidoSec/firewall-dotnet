@@ -25,6 +25,8 @@ var downloadRetryDelaySeconds = Argument("downloadRetryDelaySeconds", 2);
 var nativeLibraries = new[] {
     (Rid: "linux-x64", Asset: "libzen_internals_x86_64-unknown-linux-gnu.so", Library: "libzen_internals.so"),
     (Rid: "linux-arm64", Asset: "libzen_internals_aarch64-unknown-linux-gnu.so", Library: "libzen_internals.so"),
+    (Rid: "linux-musl-x64", Asset: "libzen_internals_x86_64-unknown-linux-musl.so", Library: "libzen_internals.so"),
+    (Rid: "linux-musl-arm64", Asset: "libzen_internals_aarch64-unknown-linux-musl.so", Library: "libzen_internals.so"),
     (Rid: "osx-x64", Asset: "libzen_internals_x86_64-apple-darwin.dylib", Library: "libzen_internals.dylib"),
     (Rid: "osx-arm64", Asset: "libzen_internals_aarch64-apple-darwin.dylib", Library: "libzen_internals.dylib"),
     (Rid: "win-x64", Asset: "libzen_internals_x86_64-pc-windows-gnu.dll", Library: "zen_internals.dll"),

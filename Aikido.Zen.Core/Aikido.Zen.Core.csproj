@@ -2,12 +2,6 @@
 
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
-    <!-- A ProjectReference bypasses NuGet's native asset selection. When the caller omits the target RID,
-         copy the build host's native library so the app can run locally. -->
-    <ZenNativeRid>$(RuntimeIdentifier)</ZenNativeRid>
-    <ZenNativeRid Condition="'$(ZenNativeRid)' == ''">$(NETCoreSdkPortableRuntimeIdentifier)</ZenNativeRid>
-    <ZenNativeRid Condition="$(ZenNativeRid.StartsWith('win')) and $(ZenNativeRid.Contains('-'))">win-$(ZenNativeRid.Split('-')[1])</ZenNativeRid>
-    <ZenNativeRid Condition="'$(ZenNativeRid)' == 'win'">win-x64</ZenNativeRid>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
@@ -20,10 +14,21 @@
 
   <!-- Version is now managed centrally in Directory.Build.props -->
 
-  <ItemGroup>
-    <Content Include="libraries/runtimes/$(ZenNativeRid)/native/*"
-             Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
+  <Target Name="SelectZenNativeAssets" BeforeTargets="AssignTargetPaths">
+    <!-- A ProjectReference bypasses NuGet's native asset selection. When the caller omits the target RID,
+         copy the build host's native library so the app can run locally. -->
+    <PickBestRid TargetRid="$([MSBuild]::ValueOrDefault('$(RuntimeIdentifier)', '$(NETCoreSdkPortableRuntimeIdentifier)'))"
+                 RuntimeGraphPath="$(RuntimeIdentifierGraphPath)"
+                 SupportedRids="linux-x64;linux-arm64;linux-musl-x64;linux-musl-arm64;osx-x64;osx-arm64;win-x64;win-arm64">
+      <Output TaskParameter="MatchingRid" PropertyName="ZenNativeRid" />
+    </PickBestRid>
+    <ItemGroup>
+      <_ZenNativeFile Include="libraries/runtimes/$(ZenNativeRid)/native/*" />
+      <Content Include="@(_ZenNativeFile)"
+               Link="%(_ZenNativeFile.Filename)%(_ZenNativeFile.Extension)"
+               CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 
   <!--<Target Name="PostBuild" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug'">
     <Message Text="Creating NuGet package for Core..." Importance="high" />
