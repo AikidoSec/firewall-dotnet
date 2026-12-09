@@ -69,7 +69,7 @@ namespace Aikido.Zen.DotNetCore.Middleware
                 if (!context.Response.HasStarted)
                 {
                     var target = context.Features.Get<IHttpRequestFeature>()?.RawTarget;
-                    decoy = await agent.GetSidequestResponseAsync(aikidoContext, target, context.Request.Headers, context.RequestAborted);
+                    decoy = await agent.GetSidequestResponseAsync(aikidoContext, target, context.RequestAborted);
                 }
             }
             catch (Exception ex)

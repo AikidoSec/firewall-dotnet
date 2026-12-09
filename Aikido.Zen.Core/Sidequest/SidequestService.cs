@@ -1,12 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Aikido.Zen.Core.Api;
 using Aikido.Zen.Core.Helpers;
 using Aikido.Zen.Core.Models;
-using Microsoft.Extensions.Primitives;
 
 namespace Aikido.Zen.Core.Sidequest
 {
@@ -61,7 +59,7 @@ namespace Aikido.Zen.Core.Sidequest
         internal SidequestSettings GetSettingsForIp(string ip) => _state.GetSettingsForIp(ip);
 
         internal async Task<SidequestResponse> GetResponseAsync(Context context, string rawTarget,
-            IDictionary<string, StringValues> requestHeaders, AgentConfiguration config, CancellationToken cancellationToken)
+            AgentConfiguration config, CancellationToken cancellationToken)
         {
             var settings = GetSettingsForIp(context.RemoteAddress);
             if (settings == null || string.IsNullOrEmpty(rawTarget) || config.IsProtectionDisabledForEndpoint(context))
@@ -93,7 +91,7 @@ namespace Aikido.Zen.Core.Sidequest
                         context.Method, path, deadline.Token).ConfigureAwait(false);
                     if (response?.IsForm == true)
                     {
-                        var fields = await SidequestForm.ReadAsync(context.Body, requestHeaders, response.BodyFields,
+                        var fields = await SidequestForm.ReadAsync(context.Body, context.SidequestFormType, response.BodyFields,
                             settings.MaxBodySizeBytes, deadline.Token).ConfigureAwait(false);
                         if (fields == null || !WithinDeadline())
                         {

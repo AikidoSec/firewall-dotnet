@@ -5,6 +5,7 @@ using System.Text;
 using Aikido.Zen.Core;
 using Aikido.Zen.Core.Helpers;
 using Aikido.Zen.Core.Models;
+using Aikido.Zen.Core.Sidequest;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Http.Features;
@@ -124,6 +125,7 @@ namespace Aikido.Zen.DotNetCore.Middleware
                     syncIOFeature.AllowSynchronousIO = true;
                 }
 
+                var bodyFormat = GetBodyFormat(request);
                 var httpData = await HttpHelper.ReadAndFlattenHttpDataAsync(
                     routeParams: routeParams,
                     queryParams: query,
@@ -131,7 +133,7 @@ namespace Aikido.Zen.DotNetCore.Middleware
                     cookies: cookies,
                     body: request.Body,
                     contentType: request.ContentType,
-                    requestEncoding: GetRequestEncoding(request)
+                    requestEncoding: bodyFormat.Encoding
                 );
 
                 return new Context
@@ -150,6 +152,7 @@ namespace Aikido.Zen.DotNetCore.Middleware
                     User = httpContext.Items["Aikido.Zen.CurrentUser"] as User,
                     RateLimitGroup = httpContext.Items["Aikido.Zen.RateLimitGroup"] as string ?? string.Empty,
                     Body = request.Body,
+                    SidequestFormType = bodyFormat.FormType,
                     ParsedBody = httpData.ParsedBody,
                     ParsedUserInput = httpData.FlattenedData
                 };
@@ -163,23 +166,38 @@ namespace Aikido.Zen.DotNetCore.Middleware
             }
         }
 
-        // The charset ASP.NET Core's JSON and form readers take from the header (quotes removed, as MVC does).
-        internal static Encoding GetRequestEncoding(HttpRequest request)
+        internal static (Encoding Encoding, SidequestFormType FormType) GetBodyFormat(HttpRequest request)
         {
+            var type = request.GetTypedHeaders().ContentType;
+            if (type == null)
+            {
+                return default;
+            }
+
+            // The charset ASP.NET Core's JSON and form readers take from the header (quotes removed, as MVC does).
+            var charset = HeaderUtilities.RemoveQuotes(type.Charset).Value;
+            Encoding encoding;
             try
             {
-                var charset = HeaderUtilities.RemoveQuotes(request.GetTypedHeaders().ContentType?.Charset ?? default).Value;
-                if (string.IsNullOrEmpty(charset))
-                {
-                    return null;
-                }
-
-                return Encoding.GetEncoding(charset);
+                encoding = string.IsNullOrEmpty(charset) ? null : Encoding.GetEncoding(charset);
             }
             catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException)
             {
-                return null;
+                return default;
             }
+
+            var utf8 = charset == null || string.Equals(charset, "utf-8", StringComparison.OrdinalIgnoreCase);
+            if (!utf8 || request.Headers.ContainsKey(HeaderNames.ContentEncoding) || request.Headers[HeaderNames.ContentType].Count != 1)
+            {
+                return (encoding, SidequestFormType.None);
+            }
+
+            if (type.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase))
+            {
+                return (encoding, SidequestFormType.Json);
+            }
+            return (encoding, type.MediaType.Equals("application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase)
+                ? SidequestFormType.UrlEncoded : SidequestFormType.None);
         }
 
         private static IDictionary<string, string> FlattenRouteParameters(RouteValueDictionary routeValues)

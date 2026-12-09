@@ -2,42 +2,29 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Aikido.Zen.Core.Helpers;
-using Microsoft.Extensions.Primitives;
 
 namespace Aikido.Zen.Core.Sidequest
 {
+    internal enum SidequestFormType
+    {
+        None,
+        Json,
+        UrlEncoded
+    }
+
     internal static class SidequestForm
     {
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 
-        internal static async Task<Dictionary<string, object>> ReadAsync(Stream body, IDictionary<string, StringValues> headers,
+        internal static async Task<Dictionary<string, object>> ReadAsync(Stream body, SidequestFormType formType,
             string[] fields, int limit, CancellationToken cancellationToken)
         {
-            if (body == null || !body.CanSeek || !headers.TryGetValue("Content-Type", out var contentType) ||
-                contentType.Count != 1 || !MediaTypeHeaderValue.TryParse(contentType[0], out var type))
-            {
-                return null;
-            }
-
-            if (type.CharSet != null && !string.Equals(type.CharSet.Trim('"'), "utf-8", StringComparison.OrdinalIgnoreCase))
-            {
-                return null;
-            }
-
-            if (headers.TryGetValue("Content-Encoding", out var encoding) &&
-                (encoding.Count != 1 || !string.Equals(encoding[0], "identity", StringComparison.OrdinalIgnoreCase)))
-            {
-                return null;
-            }
-
-            var json = string.Equals(type.MediaType, "application/json", StringComparison.OrdinalIgnoreCase);
-            if (!json && !string.Equals(type.MediaType, "application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase))
+            if (formType == SidequestFormType.None || body == null || !body.CanSeek)
             {
                 return null;
             }
@@ -62,7 +49,7 @@ namespace Aikido.Zen.Core.Sidequest
 
             if (count > limit) return null;
             var allowed = new HashSet<string>(fields, StringComparer.Ordinal);
-            return json ? ReadJson(bytes, count, allowed) : ReadUrlEncoded(bytes, count, allowed);
+            return formType == SidequestFormType.Json ? ReadJson(bytes, count, allowed) : ReadUrlEncoded(bytes, count, allowed);
         }
 
         private static Dictionary<string, object> ReadJson(byte[] bytes, int count, HashSet<string> allowed)
