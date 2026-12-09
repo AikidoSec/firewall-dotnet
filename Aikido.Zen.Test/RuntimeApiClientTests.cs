@@ -1,5 +1,7 @@
 using Aikido.Zen.Core.Api;
 using Aikido.Zen.Core.Helpers;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Moq;
 using Moq.Protected;
 using NUnit.Framework;
@@ -12,10 +14,13 @@ using System.Threading.Tasks;
 
 namespace Aikido.Zen.Test
 {
+    [NonParallelizable]
     public class RuntimeApiClientTests
     {
         private Mock<HttpMessageHandler> _handlerMock;
         private RuntimeAPIClient _runtimeApiClient;
+        private WebApplication? _sidequestServer;
+        private string? _previousEndpoint;
 
         [SetUp]
         public void Setup()
@@ -24,6 +29,25 @@ namespace Aikido.Zen.Test
             var httpClient = new HttpClient(_handlerMock.Object);
             httpClient.Timeout = TimeSpan.FromMilliseconds(5000);
             _runtimeApiClient = new RuntimeAPIClient(httpClient);
+        }
+
+        private async Task StartSidequestServer(Action<WebApplication> configure)
+        {
+            _previousEndpoint = Environment.GetEnvironmentVariable("AIKIDO_ENDPOINT");
+            _sidequestServer = WebApplication.CreateSlimBuilder().Build();
+            configure(_sidequestServer);
+            _sidequestServer.Urls.Add("http://127.0.0.1:0");
+            await _sidequestServer.StartAsync();
+            Environment.SetEnvironmentVariable("AIKIDO_ENDPOINT", _sidequestServer.Urls.Single());
+        }
+
+        [TearDown]
+        public async Task StopSidequestServer()
+        {
+            if (_sidequestServer == null) return;
+            Environment.SetEnvironmentVariable("AIKIDO_ENDPOINT", _previousEndpoint);
+            await _sidequestServer.DisposeAsync();
+            _sidequestServer = null;
         }
 
         [Test]
@@ -314,6 +338,69 @@ namespace Aikido.Zen.Test
 
             Assert.That(statusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(configUpdatedAt, Is.EqualTo(456L));
+        }
+
+        [TestCase("demo-user")]
+        [TestCase(null)]
+        public async Task SidequestLookupSendsRequestFieldsAndDecodesDecoyBody(string? userId)
+        {
+            Dictionary<string, string>? fields = null;
+            await StartSidequestServer(app => app.MapPost("/api/runtime/sidequest/response", async (HttpRequest request) =>
+            {
+                fields = await request.ReadFromJsonAsync<Dictionary<string, string>>();
+                return Results.Text("""{"kind":"decoy","status":200,"headers":{},"bodyBase64":"AAH/"}""", "application/json");
+            }));
+            var response = await _runtimeApiClient.GetSidequestResponse("test-token", "192.0.2.1", userId,
+                "PATCH", "/a%2fb", CancellationToken.None);
+            var expected = new Dictionary<string, string> { ["ipAddress"] = "192.0.2.1", ["method"] = "PATCH", ["path"] = "/a%2fb" };
+            if (userId != null) expected.Add("userId", userId);
+            Assert.That(fields, Is.EqualTo(expected));
+            Assert.That(response, Is.TypeOf<SidequestDecoy>());
+            Assert.That(((SidequestDecoy)response).Body, Is.EqualTo(new byte[] { 0, 1, 255 }));
+        }
+
+        [TestCase(HttpStatusCode.NoContent, "")]
+        [TestCase(HttpStatusCode.OK, "{")]
+        [TestCase(HttpStatusCode.OK, """{"kind":"unknown"}""")]
+        [TestCase(HttpStatusCode.OK, """{"kind":"decoy","status":200,"headers":{},"bodyBase64":"%%%"}""")]
+        [TestCase(HttpStatusCode.OK, """{"kind":"decoy","status":204,"headers":{},"bodyBase64":"YQ=="}""")]
+        [TestCase(HttpStatusCode.OK, """{"kind":"decoy","status":200,"headers":{"invalid name":"test"}}""")]
+        [TestCase(HttpStatusCode.OK, """{"kind":"form","continuationId":"example","bodyFields":[null]}""")]
+        public async Task SidequestLookupReturnsNullOnAMissOrInvalidReply(HttpStatusCode status, string json)
+        {
+            await StartSidequestServer(app => app.MapPost("/api/runtime/sidequest/response",
+                () => Results.Text(json, "application/json", statusCode: (int)status)));
+            var action = await _runtimeApiClient.GetSidequestResponse("test-token", "192.0.2.1", null, "GET", "/demo", CancellationToken.None);
+            Assert.That(action, Is.Null);
+        }
+
+        [Test]
+        public async Task SidequestLookupAndSubmitAcceptDecoysLargerThanTwoMiB()
+        {
+            var body = new byte[2 * 1024 * 1024 + 1];
+            await StartSidequestServer(app => app.MapPost("/api/runtime/sidequest/{action}", () =>
+                Results.Json(new { kind = "decoy", status = 200, headers = new Dictionary<string, string>(), bodyBase64 = body })));
+            var lookup = await _runtimeApiClient.GetSidequestResponse("test-token", "192.0.2.1", null, "GET", "/demo", CancellationToken.None);
+            var submit = await _runtimeApiClient.SubmitSidequestForm("test-token", "192.0.2.1", "form", new Dictionary<string, object>(), CancellationToken.None);
+
+            Assert.That((lookup as SidequestDecoy)?.Body.Length, Is.EqualTo(body.Length));
+            Assert.That(submit?.Body.Length, Is.EqualTo(body.Length));
+        }
+
+        [Test]
+        public async Task FormContinuationIsAnActionOnlyOnLookup()
+        {
+            const string json = """{"kind":"form","continuationId":"example","bodyFields":["answer"],"bodyBase64":"unused"}""";
+            await StartSidequestServer(app => app.MapPost("/api/runtime/sidequest/{action}", () => Results.Text(json, "application/json")));
+
+            var action = await _runtimeApiClient.GetSidequestResponse("test-token", "192.0.2.1", null, "POST", "/form", CancellationToken.None);
+            Assert.That(action, Is.TypeOf<SidequestFormContinuation>());
+            var form = (SidequestFormContinuation)action;
+            Assert.That(form.ContinuationId, Is.EqualTo("example"));
+            Assert.That(form.BodyFields, Is.EqualTo(new[] { "answer" }));
+            var decoy = await _runtimeApiClient.SubmitSidequestForm("test-token", "192.0.2.1", form.ContinuationId,
+                new Dictionary<string, object>(), CancellationToken.None);
+            Assert.That(decoy, Is.Null);
         }
 
         [TestCase(HttpStatusCode.Unauthorized)]

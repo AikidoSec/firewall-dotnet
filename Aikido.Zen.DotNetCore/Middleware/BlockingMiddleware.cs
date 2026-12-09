@@ -13,25 +13,24 @@ namespace Aikido.Zen.DotNetCore.Middleware
     {
         public async Task InvokeAsync(HttpContext context, RequestDelegate next)
         {
+            var aikidoContext = context.Items["Aikido.Zen.Context"] as Context;
+            var agent = Agent.Instance;
+            agent.SetBlockingMiddlewareInstalled(true);
+            if (Context.IsNullOrBypassed(aikidoContext))
+            {
+                await next(context);
+                return;
+            }
+
             try
             {
                 LogHelper.DebugLog(Agent.Logger, "Checking if request should be blocked");
-                var agentContext = Agent.Instance.Context;
-                var aikidoContext = context.Items["Aikido.Zen.Context"] as Context;
-                Agent.Instance.SetBlockingMiddlewareInstalled(true);
-
-                // If the context is missing or bypassed, skip blocking checks
-                if (Context.IsNullOrBypassed(aikidoContext))
-                {
-                    // call the next middleware
-                    await next(context);
-                    return;
-                }
+                var agentContext = agent.Context;
 
                 // block the request if the user is blocked
-                if (Agent.Instance.Context.IsBlocked(aikidoContext, out var reason))
+                if (agentContext.IsBlocked(aikidoContext, out var reason))
                 {
-                    Agent.Instance.Context.AddAbortedRequest();
+                    agentContext.AddAbortedRequest();
                     context.Response.StatusCode = 403;
                     LogHelper.DebugLog(Agent.Logger, $"Request blocked: {HttpUtility.HtmlEncode(reason)}");
                     await context.Response.WriteAsync($"Your request is blocked: {HttpUtility.HtmlEncode(reason)}");
@@ -46,7 +45,7 @@ namespace Aikido.Zen.DotNetCore.Middleware
 
                 if (!isAllowed)
                 {
-                    Agent.Instance.Context.AddRateLimitedRequest();
+                    agentContext.AddRateLimitedRequest();
                     context.Response.StatusCode = 429;
 
                     if (effectiveConfig != null)
@@ -57,8 +56,13 @@ namespace Aikido.Zen.DotNetCore.Middleware
                     await context.Response.WriteAsync($"You are rate limited by Aikido firewall. (Your IP: {remoteAddress})");
                     return;
                 }
+
+                if (await context.TryServeSidequestAsync(aikidoContext, agent))
+                {
+                    return;
+                }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!aikidoContext.ServedSidequest)
             {
                 LogHelper.ErrorLog(Agent.Logger, $"Error blocking request: {ex.Message}");
             }

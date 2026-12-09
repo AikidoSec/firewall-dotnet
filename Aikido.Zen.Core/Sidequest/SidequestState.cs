@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
@@ -14,8 +13,8 @@ namespace Aikido.Zen.Core.Sidequest
 
         internal SidequestSettings(SidequestConfigResponse config)
         {
-            ResponseTimeoutMs = Math.Min(config.ResponseTimeoutMs, 1000);
-            MaxBodySizeBytes = Math.Min(config.MaxBodySizeBytes, 32 * 1024);
+            ResponseTimeoutMs = config.ResponseTimeoutMs;
+            MaxBodySizeBytes = config.MaxBodySizeBytes;
             MaxInflightRequests = config.MaxInflightRequests;
         }
     }
