@@ -12,7 +12,16 @@ namespace Aikido.Zen.Core.Vulnerabilities
     /// </summary>
     internal static partial class ZenInternals
     {
+        private static readonly bool UseMuslX64 = IsMuslX64();
 
+        private static bool IsMuslX64()
+        {
+            // .NET 6 and 7 can report a versioned Alpine RID. The shared netstandard2.0
+            // assembly reads the same host value as RuntimeInformation.RuntimeIdentifier.
+            var rid = AppContext.GetData("RUNTIME_IDENTIFIER") as string ?? string.Empty;
+            return RuntimeInformation.ProcessArchitecture == Architecture.X64 &&
+                (rid == "linux-musl-x64" || rid == "alpine-x64" || rid.StartsWith("alpine.", StringComparison.Ordinal));
+        }
 
         private static byte[] UTF8Bytes(string str)
         {
@@ -61,6 +70,14 @@ namespace Aikido.Zen.Core.Vulnerabilities
 
         [DllImport("libraries/libzen_internals_x86_64-unknown-linux-gnu.so", CallingConvention = CallingConvention.Cdecl, EntryPoint = "detect_sql_injection")]
         private static extern int detect_sql_injection_linux_x86_64(
+            [In] byte[] query,
+            UIntPtr query_length,
+            [In] byte[] userinput,
+            UIntPtr userinput_length,
+            int dialect);
+
+        [DllImport("libraries/libzen_internals_x86_64-unknown-linux-musl.so", CallingConvention = CallingConvention.Cdecl, EntryPoint = "detect_sql_injection")]
+        private static extern int detect_sql_injection_linux_musl_x86_64(
             [In] byte[] query,
             UIntPtr query_length,
             [In] byte[] userinput,
@@ -135,6 +152,15 @@ namespace Aikido.Zen.Core.Vulnerabilities
                 if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
                 {
                     result = detect_sql_injection_linux_arm64(
+                        queryBytes,
+                        (UIntPtr)queryBytes.Length,
+                        userInputBytes,
+                        (UIntPtr)userInputBytes.Length,
+                        dialect);
+                }
+                else if (UseMuslX64)
+                {
+                    result = detect_sql_injection_linux_musl_x86_64(
                         queryBytes,
                         (UIntPtr)queryBytes.Length,
                         userInputBytes,

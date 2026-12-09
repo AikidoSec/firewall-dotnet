@@ -34,7 +34,9 @@ var filesToDownload = new string[] {
     "libzen_internals_x86_64-pc-windows-gnu.dll",
     "libzen_internals_x86_64-pc-windows-gnu.dll.sha256sum",
     "libzen_internals_x86_64-unknown-linux-gnu.so",
-    "libzen_internals_x86_64-unknown-linux-gnu.so.sha256sum"
+    "libzen_internals_x86_64-unknown-linux-gnu.so.sha256sum",
+    "libzen_internals_x86_64-unknown-linux-musl.so",
+    "libzen_internals_x86_64-unknown-linux-musl.so.sha256sum"
 };
 
 Task("Clean")
