@@ -12,14 +12,9 @@ namespace Aikido.Zen.Core.Vulnerabilities
     /// </summary>
     internal static partial class ZenInternals
     {
-        // On musl, confstr returns zero for glibc's _CS_GNU_LIBC_VERSION.
-        private const int GnuLibcVersion = 2;
-        private static readonly bool UseMuslX64 = RuntimeInformation.IsOSPlatform(OSPlatform.Linux) &&
-            RuntimeInformation.ProcessArchitecture == Architecture.X64 &&
-            confstr(GnuLibcVersion, IntPtr.Zero, UIntPtr.Zero) == UIntPtr.Zero;
-
-        [DllImport("libc", CallingConvention = CallingConvention.Cdecl)]
-        private static extern UIntPtr confstr(int name, IntPtr buffer, UIntPtr length);
+        private static readonly bool UseMuslX64 = RuntimeInformation.ProcessArchitecture == Architecture.X64 &&
+            AppContext.GetData("RUNTIME_IDENTIFIER") is string rid &&
+            (rid == "linux-musl-x64" || rid.StartsWith("alpine", StringComparison.Ordinal));
 
         private static byte[] UTF8Bytes(string str)
         {
