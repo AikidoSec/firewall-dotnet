@@ -69,7 +69,7 @@ namespace Aikido.Zen.DotNetCore.Middleware
                 if (!context.Response.HasStarted)
                 {
                     var target = context.Features.Get<IHttpRequestFeature>()?.RawTarget;
-                    decoy = await agent.GetSidequestResponseAsync(aikidoContext, target, context.RequestAborted);
+                    decoy = await agent.GetSidequestResponseAsync(aikidoContext, target, context.Request.Headers, context.RequestAborted);
                 }
             }
             catch (Exception ex)
@@ -83,11 +83,19 @@ namespace Aikido.Zen.DotNetCore.Middleware
             }
 
             aikidoContext.ServedSidequest = true;
+            await WriteDecoyAsync(context, decoy);
+        }
+
+        private static async Task WriteDecoyAsync(HttpContext context, SidequestResponse decoy)
+        {
             var response = context.Response;
             response.StatusCode = decoy.Status;
             foreach (var header in decoy.Headers)
             {
-                if (!ManagedHeaders.Contains(header.Key)) response.Headers[header.Key] = header.Value;
+                if (!ManagedHeaders.Contains(header.Key))
+                {
+                    response.Headers[header.Key] = header.Value;
+                }
             }
             response.Headers.Remove("Transfer-Encoding");
             response.Headers.Remove("Trailer");

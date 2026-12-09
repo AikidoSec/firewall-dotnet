@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Aikido.Zen.Core.Api;
 using Aikido.Zen.Core.Helpers;
 using Aikido.Zen.Core.Models;
+using Microsoft.Extensions.Primitives;
 
 namespace Aikido.Zen.Core.Sidequest
 {
@@ -59,7 +61,7 @@ namespace Aikido.Zen.Core.Sidequest
         internal SidequestSettings GetSettingsForIp(string ip) => _state.GetSettingsForIp(ip);
 
         internal async Task<SidequestResponse> GetResponseAsync(Context context, string rawTarget,
-            AgentConfiguration config, CancellationToken cancellationToken)
+            IDictionary<string, StringValues> requestHeaders, AgentConfiguration config, CancellationToken cancellationToken)
         {
             var settings = GetSettingsForIp(context.RemoteAddress);
             if (settings == null || string.IsNullOrEmpty(rawTarget) || config.IsProtectionDisabledForEndpoint(context))
@@ -68,7 +70,10 @@ namespace Aikido.Zen.Core.Sidequest
             }
             lock (InflightLock)
             {
-                if (_inflight >= settings.MaxInflightRequests) return null;
+                if (_inflight >= settings.MaxInflightRequests)
+                {
+                    return null;
+                }
                 _inflight++;
             }
             try
@@ -79,16 +84,21 @@ namespace Aikido.Zen.Core.Sidequest
                     deadline.CancelAfter(settings.ResponseTimeoutMs);
                     bool WithinDeadline() => !deadline.IsCancellationRequested && elapsed.ElapsedMilliseconds < settings.ResponseTimeoutMs;
                     var path = GetRawPath(rawTarget);
-                    if (path == null) return null;
+                    if (path == null)
+                    {
+                        return null;
+                    }
                     var token = EnvironmentHelper.Token;
                     var response = await _api.GetSidequestResponse(token, context.RemoteAddress, context.User?.Id,
                         context.Method, path, deadline.Token).ConfigureAwait(false);
                     if (response?.IsForm == true)
                     {
-                        var fields = await SidequestForm.ReadAsync(context, response.BodyFields, settings.MaxBodySizeBytes,
-                            deadline.Token).ConfigureAwait(false);
+                        var fields = await SidequestForm.ReadAsync(context.Body, requestHeaders, response.BodyFields,
+                            settings.MaxBodySizeBytes, deadline.Token).ConfigureAwait(false);
                         if (fields == null || !WithinDeadline())
+                        {
                             return null;
+                        }
                         response = await _api.SubmitSidequestForm(token, context.RemoteAddress, response.ContinuationId,
                             fields, deadline.Token).ConfigureAwait(false);
                     }
@@ -112,9 +122,15 @@ namespace Aikido.Zen.Core.Sidequest
         {
             var end = rawTarget.IndexOfAny(new[] { '?', '#' });
             var path = end < 0 ? rawTarget : rawTarget.Substring(0, end);
-            if (path.StartsWith("/", StringComparison.Ordinal) || path == "*") return path;
+            if (path.StartsWith("/", StringComparison.Ordinal) || path == "*")
+            {
+                return path;
+            }
             if (!path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
-                !path.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return null;
+                !path.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
             var slash = path.IndexOf('/', path.IndexOf("://", StringComparison.Ordinal) + 3);
             return slash < 0 ? "/" : path.Substring(slash);
         }

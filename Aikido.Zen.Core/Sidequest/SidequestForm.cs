@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -7,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Aikido.Zen.Core.Helpers;
+using Microsoft.Extensions.Primitives;
 
 namespace Aikido.Zen.Core.Sidequest
 {
@@ -14,15 +16,22 @@ namespace Aikido.Zen.Core.Sidequest
     {
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 
-        internal static async Task<Dictionary<string, object>> ReadAsync(Context context, string[] fields,
-            int limit, CancellationToken cancellationToken)
+        internal static async Task<Dictionary<string, object>> ReadAsync(Stream body, IDictionary<string, StringValues> headers,
+            string[] fields, int limit, CancellationToken cancellationToken)
         {
-            var body = context.Body;
-            if (body == null || !body.CanSeek || !context.Headers.TryGetValue("Content-Type", out var contentType) ||
-                !MediaTypeHeaderValue.TryParse(contentType, out var type) ||
-                (type.CharSet != null && !string.Equals(type.CharSet.Trim('"'), "utf-8", StringComparison.OrdinalIgnoreCase)) ||
-                (context.Headers.TryGetValue("Content-Encoding", out var encoding) &&
-                    !string.Equals(encoding, "identity", StringComparison.OrdinalIgnoreCase)))
+            if (body == null || !body.CanSeek || !headers.TryGetValue("Content-Type", out var contentType) ||
+                contentType.Count != 1 || !MediaTypeHeaderValue.TryParse(contentType[0], out var type))
+            {
+                return null;
+            }
+
+            if (type.CharSet != null && !string.Equals(type.CharSet.Trim('"'), "utf-8", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            if (headers.TryGetValue("Content-Encoding", out var encoding) &&
+                (encoding.Count != 1 || !string.Equals(encoding[0], "identity", StringComparison.OrdinalIgnoreCase)))
             {
                 return null;
             }

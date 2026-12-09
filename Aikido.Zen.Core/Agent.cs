@@ -13,6 +13,7 @@ using Aikido.Zen.Core.Realtime;
 using Aikido.Zen.Core.Sidequest;
 using Aikido.Zen.Core.Vulnerabilities;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Primitives;
 
 [assembly: InternalsVisibleTo("Aikido.Zen.Tests")]
 namespace Aikido.Zen.Core
@@ -331,8 +332,9 @@ namespace Aikido.Zen.Core
         /// </summary>
         public AgentContext Context => _context;
 
-        internal Task<SidequestResponse> GetSidequestResponseAsync(Context context, string rawTarget, CancellationToken cancellationToken) =>
-            _sidequest.GetResponseAsync(context, rawTarget, _context.Config, cancellationToken);
+        internal Task<SidequestResponse> GetSidequestResponseAsync(Context context, string rawTarget,
+            IDictionary<string, StringValues> requestHeaders, CancellationToken cancellationToken) =>
+            _sidequest.GetResponseAsync(context, rawTarget, requestHeaders, _context.Config, cancellationToken);
 
         /// <summary>
         /// Gets the attack wave detector instance.

@@ -1,6 +1,6 @@
 using System.Text;
-using Aikido.Zen.Core;
 using Aikido.Zen.Core.Sidequest;
+using Microsoft.Extensions.Primitives;
 
 namespace Aikido.Zen.Test
 {
@@ -34,6 +34,7 @@ namespace Aikido.Zen.Test
 
         [TestCase("application/json", "[]", 10)]
         [TestCase("application/json", "{\"a\":2}", 6)]
+        [TestCase("application/json; charset=utf-16", "{}", 10)]
         [TestCase("text/plain", "a=1", 10)]
         [TestCase("application/x-www-form-urlencoded", "a=1&%61=2", 16)]
         public async Task InvalidFormLeavesBodyForTheApp(string contentType, string body, int limit)
@@ -50,12 +51,40 @@ namespace Aikido.Zen.Test
             Assert.That(selected?["answer"], Is.EqualTo(expected));
         }
 
-        private static async Task<Dictionary<string, object>> ReadForm(string type, string body, string[] fields, int limit = 512)
+        [Test]
+        public async Task RepeatedContentTypeSkipsSubmission()
+        {
+            var selected = await ReadForm(new[] { "application/json", "text/plain" }, "{}", []);
+            Assert.That(selected, Is.Null);
+        }
+
+        [Test]
+        public async Task RepeatedContentEncodingSkipsSubmission()
+        {
+            var selected = await ReadForm("application/json", "{}", [], encoding: new[] { "identity", "gzip" });
+            Assert.That(selected, Is.Null);
+        }
+
+        [TestCase("identity", true)]
+        [TestCase("gzip", false)]
+        [TestCase("identity, gzip", false)]
+        public async Task SingleContentEncodingMustBeIdentity(string encoding, bool accepted)
+        {
+            var selected = await ReadForm("application/json; charset=\"UTF-8\"", "{}", [], encoding: encoding);
+            Assert.That(selected != null, Is.EqualTo(accepted));
+        }
+
+        private static async Task<Dictionary<string, object>?> ReadForm(StringValues type, string body, string[] fields,
+            int limit = 512, StringValues encoding = default)
         {
             var bytes = Encoding.UTF8.GetBytes(body);
             using var stream = new MemoryStream(bytes) { Position = 2 };
-            var context = new Context { Body = stream, Headers = { ["Content-Type"] = type } };
-            var fieldsRead = await SidequestForm.ReadAsync(context, fields, limit, CancellationToken.None);
+            var headers = new Dictionary<string, StringValues>(StringComparer.OrdinalIgnoreCase) { ["Content-Type"] = type };
+            if (encoding.Count > 0)
+            {
+                headers["Content-Encoding"] = encoding;
+            }
+            var fieldsRead = await SidequestForm.ReadAsync(stream, headers, fields, limit, CancellationToken.None);
             Assert.That(stream.Position, Is.EqualTo(2));
             Assert.That(stream.ToArray(), Is.EqualTo(bytes));
             return fieldsRead;
