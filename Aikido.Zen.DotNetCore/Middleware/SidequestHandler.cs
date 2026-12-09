@@ -66,16 +66,10 @@ namespace Aikido.Zen.DotNetCore.Middleware
                 lock (InflightLock) _inflight--;
             }
 
-            if (http.Response.HasStarted) return false;
+            var response = http.Response;
+            if (response.HasStarted) return false;
 
             context.ServedSidequest = true;
-            await WriteDecoyAsync(http, decoy);
-            return true;
-        }
-
-        private static Task WriteDecoyAsync(HttpContext http, SidequestDecoy decoy)
-        {
-            var response = http.Response;
             response.StatusCode = decoy.Status;
             foreach (var header in decoy.Headers)
             {
@@ -87,12 +81,12 @@ namespace Aikido.Zen.DotNetCore.Middleware
             response.Headers.Remove("Transfer-Encoding");
             response.Headers.Remove("Trailer");
             response.Headers["Cache-Control"] = "no-store";
-            if (decoy.Body.Length == 0)
+            response.ContentLength = decoy.Status == 204 || decoy.Status == 304 ? null : decoy.Body.Length;
+            if (decoy.Body.Length > 0 && !HttpMethods.IsHead(http.Request.Method))
             {
-                response.ContentLength = decoy.Status is 204 or 304 ? null : 0;
-                return Task.CompletedTask;
+                await response.Body.WriteAsync(decoy.Body, http.RequestAborted);
             }
-            return Results.Bytes(decoy.Body, response.ContentType).ExecuteAsync(http);
+            return true;
         }
     }
 }
