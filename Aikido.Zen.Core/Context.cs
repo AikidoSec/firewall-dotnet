@@ -36,7 +36,6 @@ namespace Aikido.Zen.Core
 
         internal bool Bypassed { get; set; }
         internal bool ServedSidequest { get; set; }
-        internal bool HasRepeatedFormFields { get; set; }
 
         internal bool IsBehindTrustedProxy { get; set; }
 

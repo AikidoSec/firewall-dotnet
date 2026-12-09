@@ -35,7 +35,6 @@ namespace Aikido.Zen.Core.Helpers
             /// The parsed request body as a dictionary
             /// </summary>
             public object ParsedBody { get; set; }
-            internal bool HasRepeatedFormFields { get; set; }
         }
 
         /// <summary>
@@ -58,7 +57,7 @@ namespace Aikido.Zen.Core.Helpers
             Encoding requestEncoding = null)
         {
             var result = new List<UserInput>();
-            var data = new HttpDataResult { FlattenedData = result };
+            object parsedBody = null;
 
             // Process Route Parameters
             UserInputHelper.ProcessRouteParameters(routeParams, result);
@@ -77,14 +76,14 @@ namespace Aikido.Zen.Core.Helpers
             {
                 if (body != null && body.CanRead)
                 {
-                    data.ParsedBody = await ProcessRequestBodyAsync(body, contentType, data, Encoding.UTF8);
+                    parsedBody = await ProcessRequestBodyAsync(body, contentType, result, Encoding.UTF8);
 
                     // Apps may honor or ignore the charset they resolved from the header, so also inspect the body decoded with it.
                     // The encoding isn't used for multipart, so a second pass would only duplicate its inputs.
                     if (requestEncoding != null && requestEncoding.CodePage != Encoding.UTF8.CodePage && requestEncoding.CodePage != 65000 && body.CanSeek
                         && !ContentTypeHelper.TryGetMultipartBoundary(contentType, out _))
                     {
-                        data.ParsedBody = await ProcessRequestBodyAsync(body, contentType, data, requestEncoding) ?? data.ParsedBody;
+                        parsedBody = await ProcessRequestBodyAsync(body, contentType, result, requestEncoding) ?? parsedBody;
                     }
                 }
             }
@@ -95,12 +94,15 @@ namespace Aikido.Zen.Core.Helpers
 
             UserInputHelper.ProcessUriValues(result);
 
-            return data;
+            return new HttpDataResult
+            {
+                FlattenedData = result,
+                ParsedBody = parsedBody
+            };
         }
 
-        private static async Task<object> ProcessRequestBodyAsync(Stream body, string contentType, HttpDataResult data, Encoding encoding)
+        private static async Task<object> ProcessRequestBodyAsync(Stream body, string contentType, List<UserInput> result, Encoding encoding)
         {
-            var result = data.FlattenedData;
             object parsedBody = null;
 
             try
@@ -118,7 +120,7 @@ namespace Aikido.Zen.Core.Helpers
                         // Parse with our own reader instead of request.ReadFormAsync, so the app's request is not altered.
                         using (var formReader = new FormReader(body, encoding) { ValueCountLimit = MaxFormValueCount })
                         {
-                            return FlattenFormFields(await formReader.ReadFormAsync(), data);
+                            return FlattenFormFields(await formReader.ReadFormAsync(), result);
                         }
                     }
 
@@ -177,7 +179,7 @@ namespace Aikido.Zen.Core.Helpers
             return parsedBody;
         }
 
-        private static Dictionary<string, object> FlattenFormFields(IEnumerable<KeyValuePair<string, StringValues>> formPairs, HttpDataResult data)
+        private static Dictionary<string, object> FlattenFormFields(IEnumerable<KeyValuePair<string, StringValues>> formPairs, List<UserInput> result)
         {
             var formDict = new Dictionary<string, object>();
             foreach (var pair in formPairs)
@@ -185,7 +187,7 @@ namespace Aikido.Zen.Core.Helpers
                 var location = $"body.{pair.Key}";
                 foreach (var value in pair.Value)
                 {
-                    data.FlattenedData.Add(new UserInput(location, value));
+                    result.Add(new UserInput(location, value));
                 }
 
                 var formValue = pair.Value.ToString();
@@ -193,8 +195,7 @@ namespace Aikido.Zen.Core.Helpers
 
                 if (pair.Value.Count > 1)
                 {
-                    data.HasRepeatedFormFields = true;
-                    data.FlattenedData.Add(new UserInput(location, formValue));
+                    result.Add(new UserInput(location, formValue));
                 }
             }
             return formDict;

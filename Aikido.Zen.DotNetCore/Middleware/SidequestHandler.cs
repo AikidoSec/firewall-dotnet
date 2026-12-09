@@ -26,12 +26,8 @@ namespace Aikido.Zen.DotNetCore.Middleware
                 return false;
             }
 
-            var path = GetRawPath(http.Features.Get<IHttpRequestFeature>()?.RawTarget);
-            if (path == null) return false;
-
-            var elapsed = Stopwatch.StartNew();
-            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(sidequest.Shutdown, http.RequestAborted);
-            bool WithinDeadline() => !deadline.IsCancellationRequested && elapsed.ElapsedMilliseconds < settings.ResponseTimeoutMs;
+            var rawTarget = http.Features.Get<IHttpRequestFeature>()?.RawTarget;
+            if (rawTarget?.StartsWith('/') != true) return false;
 
             lock (InflightLock)
             {
@@ -41,7 +37,13 @@ namespace Aikido.Zen.DotNetCore.Middleware
             SidequestDecoy decoy;
             try
             {
+                var elapsed = Stopwatch.StartNew();
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(sidequest.Shutdown, http.RequestAborted);
                 deadline.CancelAfter(settings.ResponseTimeoutMs);
+                bool WithinDeadline() => !deadline.IsCancellationRequested && elapsed.ElapsedMilliseconds < settings.ResponseTimeoutMs;
+
+                var end = rawTarget.AsSpan().IndexOfAny('?', '#');
+                var path = end < 0 ? rawTarget : rawTarget[..end];
                 var token = EnvironmentHelper.Token;
                 var action = await sidequest.RuntimeApi.GetSidequestResponse(token, context.RemoteAddress, context.User?.Id,
                     context.Method, path, deadline.Token);
@@ -53,6 +55,7 @@ namespace Aikido.Zen.DotNetCore.Middleware
                     action = await sidequest.RuntimeApi.SubmitSidequestForm(token, context.RemoteAddress, form.ContinuationId, fields, deadline.Token);
                 }
                 decoy = action as SidequestDecoy;
+                if (decoy == null || !WithinDeadline()) return false;
             }
             catch (Exception)
             {
@@ -64,7 +67,7 @@ namespace Aikido.Zen.DotNetCore.Middleware
             }
 
             var response = http.Response;
-            if (decoy == null || !WithinDeadline() || response.HasStarted) return false;
+            if (response.HasStarted) return false;
 
             context.ServedSidequest = true;
             response.StatusCode = decoy.Status;
@@ -84,24 +87,6 @@ namespace Aikido.Zen.DotNetCore.Middleware
                 await response.Body.WriteAsync(decoy.Body, http.RequestAborted);
             }
             return true;
-        }
-
-        private static string GetRawPath(string rawTarget)
-        {
-            if (string.IsNullOrEmpty(rawTarget)) return null;
-            var end = rawTarget.IndexOfAny(new[] { '?', '#' });
-            var path = end < 0 ? rawTarget : rawTarget.Substring(0, end);
-            if (path.StartsWith("/", StringComparison.Ordinal) || path == "*")
-            {
-                return path;
-            }
-            if (!path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
-                !path.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-            {
-                return null;
-            }
-            var slash = path.IndexOf('/', path.IndexOf("://", StringComparison.Ordinal) + 3);
-            return slash < 0 ? "/" : path.Substring(slash);
         }
     }
 }

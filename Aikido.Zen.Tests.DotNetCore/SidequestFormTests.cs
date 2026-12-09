@@ -37,17 +37,16 @@ namespace Aikido.Zen.Tests.DotNetCore
 
         [TestCase("application/json", "[]", 10)]
         [TestCase("application/json", "{\"a\":2}", 6)]
-        [TestCase("application/json; charset=utf-16", "{}", 10)]
         [TestCase("text/plain", "a=1", 10)]
-        [TestCase("application/x-www-form-urlencoded", "a=1&%61=2", 16)]
-        [TestCase("application/x-www-form-urlencoded", "A=1&a=2", 16)]
         [TestCase("application/json", "{", 16)]
         public async Task InvalidFormLeavesBodyForTheApp(string contentType, string body, int limit)
         {
             Assert.That(await ReadForm(contentType, body, ["a"], limit), Is.Null);
         }
 
-        [TestCase("answer=one&answer=two", null)]
+        [TestCase("answer=one&answer=two", "one,two")]
+        [TestCase("answer=one&%41nswer=two", "one,two")]
+        [TestCase("other=one&other=two&answer=ok", "ok")]
         [TestCase("answer&answer=two", null)]
         [TestCase("ignored&answer=two", null)]
         [TestCase("answer=one%2Ctwo", "one,two")]
@@ -57,6 +56,14 @@ namespace Aikido.Zen.Tests.DotNetCore
         {
             var selected = await ReadForm("application/x-www-form-urlencoded", body, ["answer"]);
             Assert.That(selected?["answer"], Is.EqualTo(expected));
+        }
+
+        [TestCase("application/json", "{\"answer\":\"café\"}")]
+        [TestCase("application/x-www-form-urlencoded", "answer=café")]
+        public async Task UsesFieldsDecodedWithTheRequestCharset(string contentType, string body)
+        {
+            var selected = await ReadForm(contentType + "; charset=utf-16", body, ["answer"], bodyEncoding: Encoding.Unicode);
+            Assert.That(selected?["answer"], Is.EqualTo("café"));
         }
 
         [TestCase(32769, false)]
@@ -92,9 +99,9 @@ namespace Aikido.Zen.Tests.DotNetCore
         }
 
         private static async Task<Dictionary<string, object>?> ReadForm(StringValues type, string body, string[] fields,
-            int limit = 512, StringValues encoding = default)
+            int limit = 512, StringValues encoding = default, Encoding? bodyEncoding = null)
         {
-            var bytes = Encoding.UTF8.GetBytes(body);
+            var bytes = (bodyEncoding ?? Encoding.UTF8).GetBytes(body);
             var mock = new Mock<MemoryStream>(bytes) { CallBase = true };
             using var stream = mock.Object;
             var request = new DefaultHttpContext().Request;
