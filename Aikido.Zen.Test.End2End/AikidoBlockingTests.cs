@@ -43,7 +43,7 @@ namespace Aikido.Zen.Test.End2End
 
         private void ConfigureSampleApp(IWebHostBuilder builder)
         {
-            ConfigureMockZenApi(builder);
+            builder.UseMockZenApi(MockServerClient);
             builder.ConfigureAppConfiguration((_, _) =>
             {
                 foreach (var envVar in SampleAppEnvironmentVariables)

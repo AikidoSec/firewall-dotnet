@@ -19,7 +19,7 @@ public class UmbracoSampleAppTests : WebApplicationTestBase
             Environment.SetEnvironmentVariable(envVar.Key, envVar.Value);
         }
         var factory = new WebApplicationFactory<UmbracoSampleApp.Program>()
-            .WithWebHostBuilder(ConfigureMockZenApi);
+            .WithWebHostBuilder(builder => builder.UseMockZenApi(MockServerClient));
         return DisposeAfterTest(factory);
     }
 

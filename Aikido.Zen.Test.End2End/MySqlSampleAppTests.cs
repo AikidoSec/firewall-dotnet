@@ -21,7 +21,7 @@ public class MySqlSampleAppTests : WebApplicationTestBase
         var factory = new WebApplicationFactory<MySqlStartup>()
             .WithWebHostBuilder(builder =>
             {
-                ConfigureMockZenApi(builder);
+                builder.UseMockZenApi(MockServerClient);
                 builder.ConfigureAppConfiguration((context, config) =>
                 {
                     foreach (var envVar in SampleAppEnvironmentVariables)

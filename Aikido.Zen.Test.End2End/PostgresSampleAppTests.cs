@@ -19,7 +19,7 @@ public class PostgresSampleAppTests : WebApplicationTestBase
         var factory = new WebApplicationFactory<PostgresStartup>()
             .WithWebHostBuilder(builder =>
             {
-                ConfigureMockZenApi(builder);
+                builder.UseMockZenApi(MockServerClient);
                 builder.ConfigureAppConfiguration((context, config) =>
                 {
                     foreach (var envVar in SampleAppEnvironmentVariables)

@@ -11,11 +11,57 @@ using Microsoft.Extensions.Logging;
 namespace Aikido.Zen.DotNetCore
 {
     /// <summary>
-    /// Retained for compatibility with the configuration callback on AddZenFirewall.
+    /// Builder class for configuring Zen Firewall options
     /// </summary>
     public class ZenFirewallBuilder
     {
-        internal ZenFirewallBuilder() { }
+        private readonly IServiceCollection _services;
+        private HttpClient _httpClient;
+
+        internal ZenFirewallBuilder(IServiceCollection services)
+        {
+            _services = services;
+        }
+
+        /// <summary>
+        /// Configures a custom HttpClient to be used by the Zen API clients, helpful for testing
+        /// </summary>
+        /// <param name="httpClient">The HttpClient instance to use</param>
+        /// <returns>The builder instance for method chaining</returns>
+        public ZenFirewallBuilder UseHttpClient(HttpClient httpClient)
+        {
+            _httpClient = httpClient;
+            return this;
+        }
+
+        internal void ConfigureServices()
+        {
+            // if we have a custom httpclient, use it
+            if (_httpClient != null)
+            {
+                _services.AddTransient<IReportingAPIClient>(provider =>
+                {
+                    return new ReportingAPIClient(_httpClient);
+                });
+                _services.AddTransient<IRuntimeAPIClient>(provider =>
+                {
+                    return new RuntimeAPIClient(_httpClient);
+                });
+            }
+            // otherwise, use the default httpclient
+            else
+            {
+                _services.AddTransient<IReportingAPIClient>(provider =>
+                {
+                    return new ReportingAPIClient(ApiClientHttpClientFactory.Create());
+                });
+                _services.AddTransient<IRuntimeAPIClient>(provider =>
+                {
+                    return new RuntimeAPIClient(ApiClientHttpClientFactory.Create());
+                });
+            }
+            _services.AddTransient<IZenApi, ZenApi>();
+        }
     }
 
     public static class DependencyInjection
@@ -48,8 +94,10 @@ namespace Aikido.Zen.DotNetCore
             // make sure we use the httpcontext accessor
             services.AddHttpContextAccessor();
 
-            configureOptions?.Invoke(new ZenFirewallBuilder());
-            services.AddZenApi();
+            // Configure Zen API with optional custom settings
+            var builder = new ZenFirewallBuilder(services);
+            configureOptions?.Invoke(builder);
+            builder.ConfigureServices();
 
             // register the middleware
             services.AddAikidoZenMiddleware();
