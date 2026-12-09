@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
+    <!-- A ProjectReference bypasses NuGet's native asset selection. When the caller omits the target RID,
+         copy the build host's native library so the app can run locally. -->
     <ZenNativeRid>$(RuntimeIdentifier)</ZenNativeRid>
     <ZenNativeRid Condition="'$(ZenNativeRid)' == ''">$(NETCoreSdkPortableRuntimeIdentifier)</ZenNativeRid>
     <ZenNativeRid Condition="'$(ZenNativeRid)' == 'win'">win-x64</ZenNativeRid>
