@@ -34,10 +34,14 @@ namespace Aikido.Zen.Core.Api
             AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
         });
 
-        public RuntimeAPIClient(HttpClient httpClient, HttpMessageInvoker sidequestTransport = null)
+        public RuntimeAPIClient(HttpClient httpClient) : this(httpClient, DefaultSidequestTransport)
+        {
+        }
+
+        internal RuntimeAPIClient(HttpClient httpClient, HttpMessageInvoker sidequestTransport)
         {
             _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
-            _sidequestTransport = sidequestTransport ?? DefaultSidequestTransport;
+            _sidequestTransport = sidequestTransport ?? throw new ArgumentNullException(nameof(sidequestTransport));
         }
 
         public async Task<ConfigLastUpdatedAPIResponse> GetConfigLastUpdated(string token, CancellationToken cancellationToken)
