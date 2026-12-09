@@ -13,6 +13,8 @@
     <FileVersion>$(VersionPrefix)</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
     <PackageVersion>$(Version)</PackageVersion>
+    <!-- Forward the publish RID through project references so Core copies the matching native library. -->
+    <IsRidAgnostic>false</IsRidAgnostic>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 </Project>

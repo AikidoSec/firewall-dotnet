@@ -54,22 +54,6 @@ Task("DownloadLibraries")
             var checksum = System.IO.File.ReadAllText(checksumPath).Replace(asset, library);
             System.IO.File.WriteAllText(checksumPath, checksum);
         }
-        var nativeTargets = nativeLibraries.ToDictionary(
-            lib => $"runtimes/{lib.Rid}/native/{lib.Library}",
-            lib => new { rid = lib.Rid, assetType = "native" });
-        var component = $"Aikido.Zen.Core.Native/{zenInternalsVersion}";
-        var target = ".NETCoreApp,Version=v6.0";
-        var manifest = new {
-            runtimeTarget = new { name = target },
-            targets = new Dictionary<string, object> {
-                [target] = new Dictionary<string, object> { [component] = new { runtimeTargets = nativeTargets } }
-            },
-            libraries = new Dictionary<string, object> {
-                [component] = new { type = "project", serviceable = false, sha512 = "" }
-            }
-        };
-        System.IO.File.WriteAllText($"{librariesDir}/Aikido.Zen.Core.deps.json",
-            System.Text.Json.JsonSerializer.Serialize(manifest));
     });
 
 void Download(string file, string destination)

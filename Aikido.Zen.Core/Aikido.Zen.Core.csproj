@@ -1,12 +1,14 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>netstandard2.0;net6.0</TargetFrameworks>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <ZenNativeRid>$(RuntimeIdentifier)</ZenNativeRid>
+    <ZenNativeRid Condition="'$(ZenNativeRid)' == ''">$(NETCoreSdkPortableRuntimeIdentifier)</ZenNativeRid>
+    <ZenNativeRid Condition="'$(ZenNativeRid)' == 'win'">win-x64</ZenNativeRid>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-    <GenerateDependencyFile Condition="'$(TargetFramework)' == 'net6.0'">false</GenerateDependencyFile>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -15,18 +17,9 @@
 
   <!-- Version is now managed centrally in Directory.Build.props -->
 
-  <ItemDefinitionGroup Condition="'$(TargetFramework)' == 'net6.0'">
-    <!-- AssemblyDependencyResolver needs the project assembly on disk beside its native asset manifest. -->
-    <TargetPathWithTargetPlatformMoniker ExcludeFromSingleFile="true" />
-  </ItemDefinitionGroup>
-
-  <ItemGroup Condition="'$(TargetFramework)' == 'net6.0'">
-    <Content Include="libraries/runtimes/**/*" Link="runtimes/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="libraries/Aikido.Zen.Core.deps.json" Condition="Exists('libraries/Aikido.Zen.Core.deps.json')" Link="Aikido.Zen.Core.deps.json" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
-    <Content Include="libraries/runtimes/win-x64/native/zen_internals.dll*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  <ItemGroup>
+    <Content Include="libraries/runtimes/$(ZenNativeRid)/native/*"
+             Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!--<Target Name="PostBuild" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug'">
