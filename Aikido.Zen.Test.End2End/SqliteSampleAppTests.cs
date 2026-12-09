@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using Aikido.Zen.Core.Exceptions;
-using Aikido.Zen.DotNetCore;
 using Microsoft.AspNetCore.Mvc.Testing;
 using NUnit.Framework;
 using SQLiteSampleApp;
@@ -16,10 +15,7 @@ public class SqliteSampleAppTests : WebApplicationTestBase
         var factory = new WebApplicationFactory<SQLiteStartup>()
             .WithWebHostBuilder(builder =>
             {
-                builder.ConfigureServices(services =>
-                {
-                    services.AddZenFirewall(options => options.UseHttpClient(MockServerClient));
-                });
+                builder.UseMockZenApi(MockServerClient);
                 builder.ConfigureAppConfiguration((context, config) =>
                 {
                     foreach (var envVar in SampleAppEnvironmentVariables)

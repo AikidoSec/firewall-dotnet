@@ -1,4 +1,3 @@
-using Aikido.Zen.DotNetCore;
 using Aikido.Zen.Core;
 using Aikido.Zen.Server.Mock.Models;
 using Microsoft.AspNetCore.Hosting;
@@ -149,10 +148,7 @@ namespace Aikido.Zen.Test.End2End
 
         private void ConfigureSampleApp(IWebHostBuilder builder)
         {
-            builder.ConfigureServices(services =>
-            {
-                services.AddZenFirewall(options => options.UseHttpClient(MockServerClient));
-            });
+            builder.UseMockZenApi(MockServerClient);
             builder.ConfigureAppConfiguration((_, _) =>
             {
                 foreach (var envVar in SampleAppEnvironmentVariables)
