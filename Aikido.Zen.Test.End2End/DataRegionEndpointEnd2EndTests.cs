@@ -4,10 +4,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Aikido.Zen.Core;
 using Aikido.Zen.Core.Helpers;
-using Aikido.Zen.DotNetCore;
 using Aikido.Zen.Server.Mock;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using SQLiteSampleApp;
 
@@ -91,13 +89,7 @@ public class DataRegionEndpointEnd2EndTests
     private HttpClient CreateSampleAppClient()
     {
         _sampleAppFactory = new WebApplicationFactory<SQLiteStartup>()
-            .WithWebHostBuilder(builder =>
-            {
-                builder.ConfigureServices(services =>
-                {
-                    services.AddZenFirewall(options => options.UseHttpClient(_mockServerClient));
-                });
-            });
+            .WithWebHostBuilder(builder => builder.UseMockZenApi(_mockServerClient));
         return _sampleAppFactory.CreateClient();
     }
 

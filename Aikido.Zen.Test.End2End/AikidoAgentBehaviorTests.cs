@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Mvc.Testing;
 using NUnit.Framework;
 using System.Net;
-using Aikido.Zen.DotNetCore;
 using System.Net.Http.Json;
 using SQLiteSampleApp;
 using Aikido.Zen.Server.Mock.Models;
@@ -38,10 +37,7 @@ namespace Aikido.Zen.Test.End2End
             var factory = new WebApplicationFactory<SQLiteStartup>()
              .WithWebHostBuilder(builder =>
              {
-                 builder.ConfigureServices(services =>
-                 {
-                     services.AddZenFirewall(options => options.UseHttpClient(MockServerClient));
-                 });
+                 builder.UseMockZenApi(MockServerClient);
                  builder.ConfigureAppConfiguration((context, config) =>
                  {
                      foreach (var envVar in SampleAppEnvironmentVariables)

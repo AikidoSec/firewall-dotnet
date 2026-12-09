@@ -2,9 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using Aikido.Zen.Core;
-using Aikido.Zen.DotNetCore;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using SQLiteSampleApp;
 
@@ -139,10 +137,7 @@ namespace Aikido.Zen.Test.End2End
             return DisposeAfterTest(new WebApplicationFactory<SQLiteStartup>()
                 .WithWebHostBuilder(builder =>
                 {
-                    builder.ConfigureServices(services =>
-                    {
-                        services.AddZenFirewall(options => options.UseHttpClient(MockServerClient));
-                    });
+                    builder.UseMockZenApi(MockServerClient);
                     builder.ConfigureAppConfiguration((_, _) =>
                     {
                         foreach (var envVar in SampleAppEnvironmentVariables)

@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using Aikido.Zen.Core.Exceptions;
 using DotNet.Testcontainers.Containers;
-using Aikido.Zen.DotNetCore;
 using Microsoft.AspNetCore.Mvc.Testing;
 using NUnit.Framework;
 using PostgresSampleApp;
@@ -20,10 +19,7 @@ public class PostgresSampleAppTests : WebApplicationTestBase
         var factory = new WebApplicationFactory<PostgresStartup>()
             .WithWebHostBuilder(builder =>
             {
-                builder.ConfigureServices(services =>
-                {
-                    services.AddZenFirewall(options => options.UseHttpClient(MockServerClient));
-                });
+                builder.UseMockZenApi(MockServerClient);
                 builder.ConfigureAppConfiguration((context, config) =>
                 {
                     foreach (var envVar in SampleAppEnvironmentVariables)
