@@ -1,11 +1,12 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework>
+    <TargetFrameworks>netstandard2.0;net6.0</TargetFrameworks>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <GenerateDependencyFile Condition="'$(TargetFramework)' == 'net6.0'">false</GenerateDependencyFile>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -14,12 +15,19 @@
 
   <!-- Version is now managed centrally in Directory.Build.props -->
 
-    <!-- always copy the \libraries directory to the output directory-->
-    <ItemGroup>
-        <Content Include=".\libraries\**\*.*">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </Content>
-    </ItemGroup>
+  <ItemDefinitionGroup Condition="'$(TargetFramework)' == 'net6.0'">
+    <!-- AssemblyDependencyResolver needs the project assembly on disk beside its native asset manifest. -->
+    <TargetPathWithTargetPlatformMoniker ExcludeFromSingleFile="true" />
+  </ItemDefinitionGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net6.0'">
+    <Content Include="libraries/runtimes/**/*" Link="runtimes/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="libraries/Aikido.Zen.Core.deps.json" Condition="Exists('libraries/Aikido.Zen.Core.deps.json')" Link="Aikido.Zen.Core.deps.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <Content Include="libraries/runtimes/win-x64/native/zen_internals.dll*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
   <!--<Target Name="PostBuild" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug'">
     <Message Text="Creating NuGet package for Core..." Importance="high" />

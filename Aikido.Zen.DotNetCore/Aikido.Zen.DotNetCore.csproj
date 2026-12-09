@@ -42,7 +42,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Aikido.Zen.Core\Aikido.Zen.Core.csproj">
-      <PrivateAssets>all</PrivateAssets>
+      <!-- Single-file project publishes need the native component metadata on the transitive Core reference. -->
+      <PrivateAssets Condition="'$(PublishSingleFile)' != 'true'">all</PrivateAssets>
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>

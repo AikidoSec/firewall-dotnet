@@ -22,19 +22,13 @@ var librariesDir = $"./{projectName}/libraries";
 var downloadRetries = Argument("downloadRetries", 10);
 var downloadRetryDelaySeconds = Argument("downloadRetryDelaySeconds", 2);
 
-var filesToDownload = new string[] {
-    "libzen_internals_aarch64-apple-darwin.dylib",
-    "libzen_internals_aarch64-apple-darwin.dylib.sha256sum",
-    "libzen_internals_aarch64-unknown-linux-gnu.so",
-    "libzen_internals_aarch64-unknown-linux-gnu.so.sha256sum",
-    "libzen_internals_aarch64-pc-windows-msvc.dll",
-    "libzen_internals_aarch64-pc-windows-msvc.dll.sha256sum",
-    "libzen_internals_x86_64-apple-darwin.dylib",
-    "libzen_internals_x86_64-apple-darwin.dylib.sha256sum",
-    "libzen_internals_x86_64-pc-windows-gnu.dll",
-    "libzen_internals_x86_64-pc-windows-gnu.dll.sha256sum",
-    "libzen_internals_x86_64-unknown-linux-gnu.so",
-    "libzen_internals_x86_64-unknown-linux-gnu.so.sha256sum"
+var nativeLibraries = new[] {
+    (Rid: "linux-x64", Asset: "libzen_internals_x86_64-unknown-linux-gnu.so", Library: "libzen_internals.so"),
+    (Rid: "linux-arm64", Asset: "libzen_internals_aarch64-unknown-linux-gnu.so", Library: "libzen_internals.so"),
+    (Rid: "osx-x64", Asset: "libzen_internals_x86_64-apple-darwin.dylib", Library: "libzen_internals.dylib"),
+    (Rid: "osx-arm64", Asset: "libzen_internals_aarch64-apple-darwin.dylib", Library: "libzen_internals.dylib"),
+    (Rid: "win-x64", Asset: "libzen_internals_x86_64-pc-windows-gnu.dll", Library: "zen_internals.dll"),
+    (Rid: "win-arm64", Asset: "libzen_internals_aarch64-pc-windows-msvc.dll", Library: "zen_internals.dll"),
 };
 
 Task("Clean")
@@ -50,55 +44,66 @@ Task("DownloadLibraries")
     .Does(() =>
     {
         EnsureDirectoryExists(librariesDir);
-        // check if the same version is already downloaded
-        var files = GetFiles($"{librariesDir}/**/*.sha256sum");
-        if (files.Count > 0)
+        foreach (var (rid, asset, library) in nativeLibraries)
         {
-            var file = files.First();
-            var content = System.IO.File.ReadAllText(file.FullPath);
-            var currVersion = content.Split('-')[1];
-            if (currVersion == zenInternalsVersion)
-            {
-                Information("Libraries already downloaded. skipping download.");
-                return;
-            }
+            var nativeDir = $"{librariesDir}/runtimes/{rid}/native";
+            EnsureDirectoryExists(nativeDir);
+            Download(asset, $"{nativeDir}/{library}");
+            var checksumPath = $"{nativeDir}/{library}.sha256sum";
+            Download($"{asset}.sha256sum", checksumPath);
+            var checksum = System.IO.File.ReadAllText(checksumPath).Replace(asset, library);
+            System.IO.File.WriteAllText(checksumPath, checksum);
         }
-
-        foreach (var file in filesToDownload)
-        {
-            var url = $"{baseUrl}{file}";
-            var destination = $"{librariesDir}/{file}";
-            Exception lastException = null;
-
-            for (var attempt = 1; attempt <= downloadRetries; attempt++)
-            {
-                try
-                {
-                    Information($"Downloading {url}. Attempt {attempt}/{downloadRetries}.");
-                    DownloadFile(url, destination);
-                    lastException = null;
-                    break;
-                }
-                catch (Exception ex)
-                {
-                    lastException = ex;
-                    if (attempt == downloadRetries)
-                    {
-                        break;
-                    }
-
-                    Warning($"Download failed for {url}. Error: {ex.Message}. Retrying in {downloadRetryDelaySeconds}s.");
-                    System.Threading.Thread.Sleep(TimeSpan.FromSeconds(downloadRetryDelaySeconds * attempt));
-                }
+        var nativeTargets = nativeLibraries.ToDictionary(
+            lib => $"runtimes/{lib.Rid}/native/{lib.Library}",
+            lib => new { rid = lib.Rid, assetType = "native" });
+        var component = $"Aikido.Zen.Core.Native/{zenInternalsVersion}";
+        var target = ".NETCoreApp,Version=v6.0";
+        var manifest = new {
+            runtimeTarget = new { name = target },
+            targets = new Dictionary<string, object> {
+                [target] = new Dictionary<string, object> { [component] = new { runtimeTargets = nativeTargets } }
+            },
+            libraries = new Dictionary<string, object> {
+                [component] = new { type = "project", serviceable = false, sha512 = "" }
             }
-
-            if (lastException != null)
-            {
-                throw new Exception($"Failed to download {url} after {downloadRetries} attempts.", lastException);
-            }
-        }
-        Information("DownloadLibraries task completed successfully.");
+        };
+        System.IO.File.WriteAllText($"{librariesDir}/Aikido.Zen.Core.deps.json",
+            System.Text.Json.JsonSerializer.Serialize(manifest));
     });
+
+void Download(string file, string destination)
+{
+    var url = $"{baseUrl}{file}";
+    Exception lastException = null;
+
+    for (var attempt = 1; attempt <= downloadRetries; attempt++)
+    {
+        try
+        {
+            Information($"Downloading {url}. Attempt {attempt}/{downloadRetries}.");
+            DownloadFile(url, destination);
+            lastException = null;
+            break;
+        }
+        catch (Exception ex)
+        {
+            lastException = ex;
+            if (attempt == downloadRetries)
+            {
+                break;
+            }
+
+            Warning($"Download failed for {url}. Error: {ex.Message}. Retrying in {downloadRetryDelaySeconds}s.");
+            System.Threading.Thread.Sleep(TimeSpan.FromSeconds(downloadRetryDelaySeconds * attempt));
+        }
+    }
+
+    if (lastException != null)
+    {
+        throw new Exception($"Failed to download {url} after {downloadRetries} attempts.", lastException);
+    }
+}
 
 Task("Restore")
     .Does(() =>
