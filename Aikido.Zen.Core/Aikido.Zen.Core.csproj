@@ -4,7 +4,7 @@
     <TargetFramework>netstandard2.0</TargetFramework>
     <!-- A ProjectReference bypasses NuGet's native asset selection. When the caller omits the target RID,
          copy the build host's native library so the app can run locally. -->
-    <ZenNativeRid>$([System.Text.RegularExpressions.Regex]::Replace('$(RuntimeIdentifier)', '^win[0-9]+-', 'win-'))</ZenNativeRid>
+    <ZenNativeRid>$(RuntimeIdentifier)</ZenNativeRid>
     <ZenNativeRid Condition="'$(ZenNativeRid)' == ''">$(NETCoreSdkPortableRuntimeIdentifier)</ZenNativeRid>
     <ZenNativeRid Condition="'$(ZenNativeRid)' == 'win'">win-x64</ZenNativeRid>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -19,10 +19,18 @@
 
   <!-- Version is now managed centrally in Directory.Build.props -->
 
-  <ItemGroup>
-    <Content Include="libraries/runtimes/$(ZenNativeRid)/native/*"
-             Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
+  <Target Name="SelectZenNativeAssets" BeforeTargets="AssignTargetPaths">
+    <PickBestRid Condition="$(ZenNativeRid.StartsWith('win')) and !Exists('libraries/runtimes/$(ZenNativeRid)')"
+                 TargetRid="$(ZenNativeRid)" RuntimeGraphPath="$(RuntimeIdentifierGraphPath)"
+                 SupportedRids="win;win-x64;win-arm64">
+      <Output TaskParameter="MatchingRid" PropertyName="ZenNativeRid" />
+    </PickBestRid>
+    <ItemGroup>
+      <_ZenNativeFile Include="libraries/runtimes/$(ZenNativeRid)/native/*" />
+      <Content Include="@(_ZenNativeFile)"
+               Link="%(_ZenNativeFile.Filename)%(_ZenNativeFile.Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 
   <!--<Target Name="PostBuild" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug'">
     <Message Text="Creating NuGet package for Core..." Importance="high" />
