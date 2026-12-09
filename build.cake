@@ -44,17 +44,39 @@ Task("DownloadLibraries")
     .Does(() =>
     {
         EnsureDirectoryExists(librariesDir);
-        foreach (var (rid, asset, library) in nativeLibraries)
+        var downloadPath = $"{librariesDir}/{Guid.NewGuid():N}.tmp";
+        try
         {
-            var nativeDir = $"{librariesDir}/runtimes/{rid}/native";
-            EnsureDirectoryExists(nativeDir);
-            Download(asset, $"{nativeDir}/{library}");
-            var checksumPath = $"{nativeDir}/{library}.sha256sum";
-            Download($"{asset}.sha256sum", checksumPath);
-            var checksum = System.IO.File.ReadAllText(checksumPath).Replace(asset, library);
-            System.IO.File.WriteAllText(checksumPath, checksum);
+            foreach (var (rid, asset, library) in nativeLibraries)
+            {
+                var nativeDir = $"{librariesDir}/runtimes/{rid}/native";
+                EnsureDirectoryExists(nativeDir);
+                var libraryPath = $"{nativeDir}/{library}";
+                Download($"{asset}.sha256sum", downloadPath);
+                var expectedHash = System.IO.File.ReadAllText(downloadPath).Trim().Split(' ')[0];
+
+                if (!FileExists(libraryPath) || !MatchesSha256(libraryPath, expectedHash))
+                {
+                    Download(asset, downloadPath);
+                    if (!MatchesSha256(downloadPath, expectedHash))
+                    {
+                        throw new Exception($"SHA-256 mismatch for {asset} from Zen Internals {zenInternalsVersion}.");
+                    }
+                    System.IO.File.Move(downloadPath, libraryPath, overwrite: true);
+                }
+
+                System.IO.File.WriteAllText(downloadPath, $"{expectedHash}  {library}\n");
+                System.IO.File.Move(downloadPath, $"{libraryPath}.sha256sum", overwrite: true);
+            }
+        }
+        finally
+        {
+            System.IO.File.Delete(downloadPath);
         }
     });
+
+bool MatchesSha256(string path, string expectedHash) =>
+    string.Equals(CalculateFileHash(path, HashAlgorithm.SHA256).ToHex(), expectedHash, StringComparison.OrdinalIgnoreCase);
 
 void Download(string file, string destination)
 {
