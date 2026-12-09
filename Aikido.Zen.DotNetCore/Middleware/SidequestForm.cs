@@ -1,30 +1,41 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Aikido.Zen.Core.Helpers;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Net.Http.Headers;
 
-namespace Aikido.Zen.Core.Sidequest
+namespace Aikido.Zen.DotNetCore.Middleware
 {
-    internal enum SidequestFormType
-    {
-        None,
-        Json,
-        UrlEncoded
-    }
-
     internal static class SidequestForm
     {
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 
-        internal static async Task<Dictionary<string, object>> ReadAsync(Stream body, SidequestFormType formType,
+        internal static async Task<Dictionary<string, object>> ReadSidequestFormAsync(this HttpRequest request,
             string[] fields, int limit, CancellationToken cancellationToken)
         {
-            if (formType == SidequestFormType.None || body == null || !body.CanSeek)
+            var body = request.Body;
+            if (!body.CanSeek || request.Headers.ContainsKey(HeaderNames.ContentEncoding) || request.Headers[HeaderNames.ContentType].Count != 1)
+            {
+                return null;
+            }
+
+            var type = request.GetTypedHeaders().ContentType;
+            if (type == null)
+            {
+                return null;
+            }
+            var charset = HeaderUtilities.RemoveQuotes(type.Charset);
+            if (charset.HasValue && !charset.Equals("utf-8", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+            var json = type.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase);
+            if (!json && !type.MediaType.Equals("application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase))
             {
                 return null;
             }
@@ -49,7 +60,7 @@ namespace Aikido.Zen.Core.Sidequest
 
             if (count > limit) return null;
             var allowed = new HashSet<string>(fields, StringComparer.Ordinal);
-            return formType == SidequestFormType.Json ? ReadJson(bytes, count, allowed) : ReadUrlEncoded(bytes, count, allowed);
+            return json ? ReadJson(bytes, count, allowed) : ReadUrlEncoded(bytes, count, allowed);
         }
 
         private static Dictionary<string, object> ReadJson(byte[] bytes, int count, HashSet<string> allowed)

@@ -140,12 +140,12 @@ namespace Aikido.Zen.Tests.DotNetCore
         [TestCase("application/json _; charset=utf-16", null)]
         [TestCase("application/json", null)]
         [TestCase(null, null)]
-        public void GetBodyFormat_ReadsTheCharsetTheJsonAndFormReadersUse(string? contentType, string? expected)
+        public void GetRequestEncoding_ReadsTheCharsetTheJsonAndFormReadersUse(string? contentType, string? expected)
         {
             var request = new DefaultHttpContext().Request;
             request.ContentType = contentType;
 
-            Assert.That(ContextMiddleware.GetBodyFormat(request).Encoding?.WebName, Is.EqualTo(expected));
+            Assert.That(ContextMiddleware.GetRequestEncoding(request)?.WebName, Is.EqualTo(expected));
         }
 
         [Test]

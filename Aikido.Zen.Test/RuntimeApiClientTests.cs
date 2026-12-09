@@ -339,19 +339,42 @@ namespace Aikido.Zen.Test
             var expected = new Dictionary<string, string> { ["ipAddress"] = "192.0.2.1", ["method"] = "PATCH", ["path"] = "/a%2fb" };
             if (userId != null) expected.Add("userId", userId);
             Assert.That(JsonSerializer.Deserialize<Dictionary<string, string>>(json!), Is.EqualTo(expected));
-            Assert.That(response.IsDecoy, Is.True);
-            Assert.That(response.Body, Is.EqualTo(new byte[] { 0, 1, 255 }));
+            Assert.That(response, Is.TypeOf<SidequestDecoy>());
+            Assert.That(((SidequestDecoy)response).Body, Is.EqualTo(new byte[] { 0, 1, 255 }));
         }
 
-        [TestCase("""{"kind":"decoy","status":200,"headers":{},"bodyBase64":"%%%"}""")]
-        [TestCase("""{"kind":"form","continuationId":"example","bodyFields":["answer"],"bodyBase64":"%%%"}""")]
-        public void SidequestLookupRejectsMalformedBase64(string json)
+        [TestCase(HttpStatusCode.NoContent, "")]
+        [TestCase(HttpStatusCode.OK, "{")]
+        [TestCase(HttpStatusCode.OK, """{"kind":"unknown"}""")]
+        [TestCase(HttpStatusCode.OK, """{"kind":"decoy","status":200,"headers":{},"bodyBase64":"%%%"}""")]
+        [TestCase(HttpStatusCode.OK, """{"kind":"decoy","status":204,"headers":{},"bodyBase64":"YQ=="}""")]
+        [TestCase(HttpStatusCode.OK, """{"kind":"decoy","status":200,"headers":{"invalid name":"test"}}""")]
+        [TestCase(HttpStatusCode.OK, """{"kind":"form","continuationId":"example","bodyFields":[null]}""")]
+        public async Task SidequestLookupReturnsNullOnAMissOrInvalidReply(HttpStatusCode status, string json)
         {
             _handlerMock.Protected().Setup<Task<HttpResponseMessage>>("SendAsync",
                 ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
-                .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json) });
-            Assert.ThrowsAsync<JsonException>(() => _runtimeApiClient.GetSidequestResponse("test-token",
-                "192.0.2.1", null, "GET", "/form", CancellationToken.None));
+                .ReturnsAsync(new HttpResponseMessage(status) { Content = new StringContent(json) });
+            var action = await _runtimeApiClient.GetSidequestResponse("test-token", "192.0.2.1", null, "GET", "/demo", CancellationToken.None);
+            Assert.That(action, Is.Null);
+        }
+
+        [Test]
+        public async Task FormContinuationIsAnActionOnlyOnLookup()
+        {
+            const string json = """{"kind":"form","continuationId":"example","bodyFields":["answer"],"bodyBase64":"unused"}""";
+            _handlerMock.Protected().Setup<Task<HttpResponseMessage>>("SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+                .ReturnsAsync(() => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json) });
+
+            var action = await _runtimeApiClient.GetSidequestResponse("test-token", "192.0.2.1", null, "POST", "/form", CancellationToken.None);
+            Assert.That(action, Is.TypeOf<SidequestFormContinuation>());
+            var form = (SidequestFormContinuation)action;
+            Assert.That(form.ContinuationId, Is.EqualTo("example"));
+            Assert.That(form.BodyFields, Is.EqualTo(new[] { "answer" }));
+            var decoy = await _runtimeApiClient.SubmitSidequestForm("test-token", "192.0.2.1", form.ContinuationId,
+                new Dictionary<string, object>(), CancellationToken.None);
+            Assert.That(decoy, Is.Null);
         }
 
         [TestCase(HttpStatusCode.Unauthorized)]

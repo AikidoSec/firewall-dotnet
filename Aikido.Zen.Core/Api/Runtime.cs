@@ -100,20 +100,21 @@ namespace Aikido.Zen.Core.Api
             }
         }
 
-        public Task<SidequestResponse> GetSidequestResponse(string token, string ipAddress, string userId,
+        public Task<SidequestAction> GetSidequestResponse(string token, string ipAddress, string userId,
             string method, string path, CancellationToken cancellationToken)
         {
             return PostSidequest(token, "/api/runtime/sidequest/response", new { ipAddress, userId, method, path }, cancellationToken);
         }
 
-        public Task<SidequestResponse> SubmitSidequestForm(string token, string ipAddress, string continuationId,
+        public async Task<SidequestDecoy> SubmitSidequestForm(string token, string ipAddress, string continuationId,
             Dictionary<string, object> bodyFields, CancellationToken cancellationToken)
         {
-            return PostSidequest(token, "/api/runtime/sidequest/submit",
-                new { ipAddress, continuationId, bodyFields }, cancellationToken);
+            var action = await PostSidequest(token, "/api/runtime/sidequest/submit",
+                new { ipAddress, continuationId, bodyFields }, cancellationToken).ConfigureAwait(false);
+            return action as SidequestDecoy;
         }
 
-        private async Task<SidequestResponse> PostSidequest(string token, string path, object payload, CancellationToken cancellationToken)
+        private async Task<SidequestAction> PostSidequest(string token, string path, object payload, CancellationToken cancellationToken)
         {
             var content = new StringContent(JsonSerializer.Serialize(payload, SidequestJsonOptions), Encoding.UTF8, "application/json");
             using (var request = APIHelper.CreateRequest(token, new Uri(EnvironmentHelper.AikidoUrl), path, HttpMethod.Post, content))
@@ -123,10 +124,17 @@ namespace Aikido.Zen.Core.Api
                 {
                     return null;
                 }
-                using (var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                try
                 {
-                    return await JsonSerializer.DeserializeAsync<SidequestResponse>(stream, SidequestJsonOptions, cancellationToken)
-                        .ConfigureAwait(false);
+                    using (var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                    using (var json = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false))
+                    {
+                        return SidequestAction.Parse(json.RootElement, SidequestJsonOptions);
+                    }
+                }
+                catch (JsonException)
+                {
+                    return null;
                 }
             }
         }

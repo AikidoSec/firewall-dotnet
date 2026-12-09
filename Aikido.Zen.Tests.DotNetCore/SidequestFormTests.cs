@@ -1,5 +1,4 @@
 using System.Text;
-using Aikido.Zen.Core.Sidequest;
 using Aikido.Zen.DotNetCore.Middleware;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Primitives;
@@ -81,13 +80,13 @@ namespace Aikido.Zen.Tests.DotNetCore
             var bytes = Encoding.UTF8.GetBytes(body);
             using var stream = new MemoryStream(bytes) { Position = 2 };
             var request = new DefaultHttpContext().Request;
+            request.Body = stream;
             request.Headers.ContentType = type;
             if (encoding.Count > 0)
             {
                 request.Headers.ContentEncoding = encoding;
             }
-            var formType = ContextMiddleware.GetBodyFormat(request).FormType;
-            var fieldsRead = await SidequestForm.ReadAsync(stream, formType, fields, limit, CancellationToken.None);
+            var fieldsRead = await request.ReadSidequestFormAsync(fields, limit, CancellationToken.None);
             Assert.That(stream.Position, Is.EqualTo(2));
             Assert.That(stream.ToArray(), Is.EqualTo(bytes));
             return fieldsRead;

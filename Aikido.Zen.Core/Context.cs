@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using Aikido.Zen.Core.Models;
-using Aikido.Zen.Core.Sidequest;
 
 namespace Aikido.Zen.Core
 {
@@ -37,7 +36,6 @@ namespace Aikido.Zen.Core
 
         internal bool Bypassed { get; set; }
         internal bool ServedSidequest { get; set; }
-        internal SidequestFormType SidequestFormType { get; set; }
 
         internal bool IsBehindTrustedProxy { get; set; }
 

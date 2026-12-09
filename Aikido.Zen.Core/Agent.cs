@@ -331,8 +331,7 @@ namespace Aikido.Zen.Core
         /// </summary>
         public AgentContext Context => _context;
 
-        internal Task<SidequestResponse> GetSidequestResponseAsync(Context context, string rawTarget, CancellationToken cancellationToken) =>
-            _sidequest.GetResponseAsync(context, rawTarget, _context.Config, cancellationToken);
+        internal SidequestService Sidequest => _sidequest;
 
         /// <summary>
         /// Gets the attack wave detector instance.
