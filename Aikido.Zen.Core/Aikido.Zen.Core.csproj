@@ -2,6 +2,12 @@
 
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
+    <!-- A ProjectReference bypasses NuGet's native asset selection. When the caller omits the target RID,
+         copy the build host's native library so the app can run locally. -->
+    <ZenNativeRid>$(RuntimeIdentifier)</ZenNativeRid>
+    <ZenNativeRid Condition="'$(ZenNativeRid)' == ''">$(NETCoreSdkPortableRuntimeIdentifier)</ZenNativeRid>
+    <ZenNativeRid Condition="$(ZenNativeRid.StartsWith('win')) and $(ZenNativeRid.Contains('-'))">win-$(ZenNativeRid.Split('-')[1])</ZenNativeRid>
+    <ZenNativeRid Condition="'$(ZenNativeRid)' == 'win'">win-x64</ZenNativeRid>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
@@ -14,12 +20,10 @@
 
   <!-- Version is now managed centrally in Directory.Build.props -->
 
-    <!-- always copy the \libraries directory to the output directory-->
-    <ItemGroup>
-        <Content Include=".\libraries\**\*.*">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </Content>
-    </ItemGroup>
+  <ItemGroup>
+    <Content Include="libraries/runtimes/$(ZenNativeRid)/native/*"
+             Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
   <!--<Target Name="PostBuild" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug'">
     <Message Text="Creating NuGet package for Core..." Importance="high" />

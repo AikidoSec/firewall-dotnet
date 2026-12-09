@@ -433,7 +433,7 @@ nupkgs/
 # Additional files built by Visual Studio
 
 # Ignore the ./Aikido.Zen.Core/libraries contents
-Aikido.Zen.Core/libraries/*.*
+Aikido.Zen.Core/libraries/
 
 ### Cake ###
 tools/*
