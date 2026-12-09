@@ -16,9 +16,10 @@ namespace Aikido.Zen.Core.Api
 {
     internal class RuntimeAPIClient : IRuntimeAPIClient
     {
+        private const int MaxSidequestResponseBytes = 2 * 1024 * 1024;
         private static readonly TimeSpan SseReadTimeout = TimeSpan.FromSeconds(70);
         private readonly HttpClient _httpClient;
-        private readonly HttpMessageInvoker _sidequestTransport;
+        private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _sendSidequest;
         private static readonly JsonSerializerOptions SidequestJsonOptions = new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -33,15 +34,16 @@ namespace Aikido.Zen.Core.Api
             AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
         });
 
-        public RuntimeAPIClient() : this(ApiClientHttpClientFactory.Create())
+        public RuntimeAPIClient()
         {
-            _sidequestTransport = SidequestTransport;
+            _httpClient = ApiClientHttpClientFactory.Create();
+            _sendSidequest = SidequestTransport.SendAsync;
         }
 
         public RuntimeAPIClient(HttpClient httpClient)
         {
             _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
-            _sidequestTransport = httpClient;
+            _sendSidequest = (request, token) => httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
         }
 
         public async Task<ConfigLastUpdatedAPIResponse> GetConfigLastUpdated(string token, CancellationToken cancellationToken)
@@ -118,24 +120,43 @@ namespace Aikido.Zen.Core.Api
         {
             var content = new StringContent(JsonSerializer.Serialize(payload, SidequestJsonOptions), Encoding.UTF8, "application/json");
             using (var request = APIHelper.CreateRequest(token, new Uri(EnvironmentHelper.AikidoUrl), path, HttpMethod.Post, content))
-            using (var response = await _sidequestTransport.SendAsync(request, cancellationToken).ConfigureAwait(false))
+            using (var response = await _sendSidequest(request, cancellationToken).ConfigureAwait(false))
             {
-                if (response.StatusCode != HttpStatusCode.OK)
+                if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentLength > MaxSidequestResponseBytes)
                 {
                     return null;
                 }
                 try
                 {
                     using (var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
-                    using (var json = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false))
+                    using (var json = await ReadSidequestJson(stream, cancellationToken).ConfigureAwait(false))
                     {
-                        return SidequestAction.Parse(json.RootElement, SidequestJsonOptions);
+                        return json == null ? null : SidequestAction.Parse(json.RootElement, SidequestJsonOptions);
                     }
                 }
                 catch (JsonException)
                 {
                     return null;
                 }
+            }
+        }
+
+        private static async Task<JsonDocument> ReadSidequestJson(Stream stream, CancellationToken cancellationToken)
+        {
+            using (var body = new MemoryStream())
+            {
+                var buffer = new byte[8192];
+                while (true)
+                {
+                    var remaining = MaxSidequestResponseBytes - (int)body.Length;
+                    var read = await stream.ReadAsync(buffer, 0, Math.Min(buffer.Length, remaining + 1), cancellationToken).ConfigureAwait(false);
+                    if (read > remaining) return null;
+                    if (read == 0) break;
+                    body.Write(buffer, 0, read);
+                }
+
+                body.Position = 0;
+                return JsonDocument.Parse(body);
             }
         }
 

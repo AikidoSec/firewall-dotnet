@@ -359,6 +359,34 @@ namespace Aikido.Zen.Test
             Assert.That(action, Is.Null);
         }
 
+        [TestCase(0, true)]
+        [TestCase(0, false)]
+        [TestCase(1, true)]
+        [TestCase(1, false)]
+        public async Task SidequestLookupAndSubmitAcceptAtMostTwoMiB(int extraBytes, bool sendContentLength)
+        {
+            const int limit = 2 * 1024 * 1024;
+            var json = """{"kind":"decoy","status":200,"headers":{}}""".PadRight(limit + extraBytes);
+            var bytes = Encoding.UTF8.GetBytes(json);
+            _handlerMock.Protected().Setup<Task<HttpResponseMessage>>("SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+                .ReturnsAsync(() =>
+                {
+                    var content = new ByteArrayContent(bytes);
+                    content.Headers.ContentLength = sendContentLength ? bytes.Length : null;
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+                });
+            using var client = new HttpClient(_handlerMock.Object) { MaxResponseContentBufferSize = 1024 };
+            var runtime = new RuntimeAPIClient(client);
+
+            var lookup = await runtime.GetSidequestResponse("test-token", "192.0.2.1", null, "GET", "/demo", CancellationToken.None);
+            var submit = await runtime.SubmitSidequestForm("test-token", "192.0.2.1", "form", new Dictionary<string, object>(), CancellationToken.None);
+
+            var expectedType = extraBytes == 0 ? typeof(SidequestDecoy) : null;
+            Assert.That(lookup?.GetType(), Is.EqualTo(expectedType));
+            Assert.That(submit?.GetType(), Is.EqualTo(expectedType));
+        }
+
         [Test]
         public async Task FormContinuationIsAnActionOnlyOnLookup()
         {

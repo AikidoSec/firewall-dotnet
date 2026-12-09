@@ -13,17 +13,15 @@ namespace Aikido.Zen.Core.Sidequest
         private readonly TimeSpan _pollInterval;
         private readonly TimeSpan _eventThrottle;
         private readonly Stopwatch _sinceLastEventRefresh = new Stopwatch();
-        private readonly IRuntimeAPIClient _api;
         private readonly SidequestState _state = new SidequestState();
-        private readonly CancellationToken _shutdown;
         private readonly object _lock = new object();
         private Task _pollingTask;
 
         internal SidequestService(IRuntimeAPIClient api, CancellationToken shutdown,
             TimeSpan? pollInterval = null, TimeSpan? eventThrottle = null)
         {
-            _api = api;
-            _shutdown = shutdown;
+            RuntimeApi = api;
+            Shutdown = shutdown;
             _pollInterval = pollInterval ?? TimeSpan.FromMinutes(1);
             _eventThrottle = eventThrottle ?? TimeSpan.FromSeconds(9);
         }
@@ -32,7 +30,7 @@ namespace Aikido.Zen.Core.Sidequest
         {
             lock (_lock)
             {
-                if (_pollingTask != null || _shutdown.IsCancellationRequested)
+                if (_pollingTask != null || Shutdown.IsCancellationRequested)
                 {
                     return;
                 }
@@ -54,8 +52,8 @@ namespace Aikido.Zen.Core.Sidequest
         }
 
         internal SidequestSettings GetSettingsForIp(string ip) => _state.GetSettingsForIp(ip);
-        internal IRuntimeAPIClient RuntimeApi => _api;
-        internal CancellationToken Shutdown => _shutdown;
+        internal IRuntimeAPIClient RuntimeApi { get; }
+        internal CancellationToken Shutdown { get; }
 
         internal void ApplyIpChanges(SidequestIpChanges changes) => _state.ApplyIpChanges(changes);
 
@@ -78,37 +76,37 @@ namespace Aikido.Zen.Core.Sidequest
             var sincePeriodicRefresh = Stopwatch.StartNew();
             try
             {
-                while (!_shutdown.IsCancellationRequested)
+                while (!Shutdown.IsCancellationRequested)
                 {
                     await RefreshAsync(token).ConfigureAwait(false);
 
                     // Realtime refreshes must not postpone the periodic snapshot.
                     var remaining = _pollInterval - sincePeriodicRefresh.Elapsed;
                     if (remaining <= TimeSpan.Zero ||
-                        !await _refreshRequested.WaitAsync(remaining, _shutdown).ConfigureAwait(false))
+                        !await _refreshRequested.WaitAsync(remaining, Shutdown).ConfigureAwait(false))
                     {
                         sincePeriodicRefresh.Restart();
                     }
                 }
             }
-            catch (OperationCanceledException) when (_shutdown.IsCancellationRequested)
+            catch (OperationCanceledException) when (Shutdown.IsCancellationRequested)
             {
             }
         }
 
         private async Task RefreshAsync(string token)
         {
-            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown))
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(Shutdown))
             {
                 timeout.CancelAfter(TimeSpan.FromSeconds(3));
                 try
                 {
-                    var config = await _api.GetSidequestConfig(token, timeout.Token).ConfigureAwait(false);
+                    var config = await RuntimeApi.GetSidequestConfig(token, timeout.Token).ConfigureAwait(false);
                     _state.ApplyConfig(config);
                 }
                 catch (Exception ex)
                 {
-                    if (!_shutdown.IsCancellationRequested)
+                    if (!Shutdown.IsCancellationRequested)
                     {
                         LogHelper.DebugLog(Agent.Logger, ex, "Failed to fetch Sidequest configuration");
                     }
