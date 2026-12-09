@@ -151,6 +151,7 @@ namespace Aikido.Zen.DotNetCore.Middleware
                     RateLimitGroup = httpContext.Items["Aikido.Zen.RateLimitGroup"] as string ?? string.Empty,
                     Body = request.Body,
                     ParsedBody = httpData.ParsedBody,
+                    HasRepeatedFormFields = httpData.HasRepeatedFormFields,
                     ParsedUserInput = httpData.FlattenedData
                 };
             }

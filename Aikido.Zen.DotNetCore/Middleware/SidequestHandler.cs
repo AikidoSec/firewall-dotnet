@@ -48,7 +48,7 @@ namespace Aikido.Zen.DotNetCore.Middleware
                 if (action is SidequestFormContinuation form)
                 {
                     if (!WithinDeadline()) return false;
-                    var fields = await http.Request.ReadSidequestFormAsync(form.BodyFields, settings.MaxBodySizeBytes, deadline.Token);
+                    var fields = http.Request.GetSidequestFields(context, form.BodyFields, settings.MaxBodySizeBytes);
                     if (fields == null || !WithinDeadline()) return false;
                     action = await sidequest.RuntimeApi.SubmitSidequestForm(token, context.RemoteAddress, form.ContinuationId, fields, deadline.Token);
                 }

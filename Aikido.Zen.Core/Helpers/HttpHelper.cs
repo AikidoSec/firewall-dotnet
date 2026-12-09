@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.Json;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
 using Aikido.Zen.Core.Models;
@@ -22,24 +21,6 @@ namespace Aikido.Zen.Core.Helpers
         // Above ASP.NET Core's default (1024), so apps that raised their limit are still inspected.
         private const int MaxFormValueCount = 10_000;
 
-        internal static async Task<MemoryStream> ReadBodyWithinLimitAsync(Stream source, int limit, CancellationToken cancellationToken)
-        {
-            var body = new MemoryStream();
-            var buffer = new byte[8192];
-            while (true)
-            {
-                var remaining = limit - body.Length;
-                var read = await source.ReadAsync(buffer, 0, (int)Math.Min(buffer.Length, remaining + 1), cancellationToken).ConfigureAwait(false);
-                if (read > remaining) return null;
-                if (read == 0)
-                {
-                    body.Position = 0;
-                    return body;
-                }
-                body.Write(buffer, 0, read);
-            }
-        }
-
         /// <summary>
         /// Represents the result of processing HTTP request data
         /// </summary>
@@ -54,6 +35,7 @@ namespace Aikido.Zen.Core.Helpers
             /// The parsed request body as a dictionary
             /// </summary>
             public object ParsedBody { get; set; }
+            internal bool HasRepeatedFormFields { get; set; }
         }
 
         /// <summary>
@@ -76,7 +58,7 @@ namespace Aikido.Zen.Core.Helpers
             Encoding requestEncoding = null)
         {
             var result = new List<UserInput>();
-            object parsedBody = null;
+            var data = new HttpDataResult { FlattenedData = result };
 
             // Process Route Parameters
             UserInputHelper.ProcessRouteParameters(routeParams, result);
@@ -95,14 +77,14 @@ namespace Aikido.Zen.Core.Helpers
             {
                 if (body != null && body.CanRead)
                 {
-                    parsedBody = await ProcessRequestBodyAsync(body, contentType, result, Encoding.UTF8);
+                    data.ParsedBody = await ProcessRequestBodyAsync(body, contentType, data, Encoding.UTF8);
 
                     // Apps may honor or ignore the charset they resolved from the header, so also inspect the body decoded with it.
                     // The encoding isn't used for multipart, so a second pass would only duplicate its inputs.
                     if (requestEncoding != null && requestEncoding.CodePage != Encoding.UTF8.CodePage && requestEncoding.CodePage != 65000 && body.CanSeek
                         && !ContentTypeHelper.TryGetMultipartBoundary(contentType, out _))
                     {
-                        parsedBody = await ProcessRequestBodyAsync(body, contentType, result, requestEncoding) ?? parsedBody;
+                        data.ParsedBody = await ProcessRequestBodyAsync(body, contentType, data, requestEncoding) ?? data.ParsedBody;
                     }
                 }
             }
@@ -113,15 +95,12 @@ namespace Aikido.Zen.Core.Helpers
 
             UserInputHelper.ProcessUriValues(result);
 
-            return new HttpDataResult
-            {
-                FlattenedData = result,
-                ParsedBody = parsedBody
-            };
+            return data;
         }
 
-        private static async Task<object> ProcessRequestBodyAsync(Stream body, string contentType, List<UserInput> result, Encoding encoding)
+        private static async Task<object> ProcessRequestBodyAsync(Stream body, string contentType, HttpDataResult data, Encoding encoding)
         {
+            var result = data.FlattenedData;
             object parsedBody = null;
 
             try
@@ -139,7 +118,7 @@ namespace Aikido.Zen.Core.Helpers
                         // Parse with our own reader instead of request.ReadFormAsync, so the app's request is not altered.
                         using (var formReader = new FormReader(body, encoding) { ValueCountLimit = MaxFormValueCount })
                         {
-                            return FlattenFormFields(await formReader.ReadFormAsync(), result);
+                            return FlattenFormFields(await formReader.ReadFormAsync(), data);
                         }
                     }
 
@@ -198,7 +177,7 @@ namespace Aikido.Zen.Core.Helpers
             return parsedBody;
         }
 
-        private static Dictionary<string, object> FlattenFormFields(IEnumerable<KeyValuePair<string, StringValues>> formPairs, List<UserInput> result)
+        private static Dictionary<string, object> FlattenFormFields(IEnumerable<KeyValuePair<string, StringValues>> formPairs, HttpDataResult data)
         {
             var formDict = new Dictionary<string, object>();
             foreach (var pair in formPairs)
@@ -206,7 +185,7 @@ namespace Aikido.Zen.Core.Helpers
                 var location = $"body.{pair.Key}";
                 foreach (var value in pair.Value)
                 {
-                    result.Add(new UserInput(location, value));
+                    data.FlattenedData.Add(new UserInput(location, value));
                 }
 
                 var formValue = pair.Value.ToString();
@@ -214,7 +193,8 @@ namespace Aikido.Zen.Core.Helpers
 
                 if (pair.Value.Count > 1)
                 {
-                    result.Add(new UserInput(location, formValue));
+                    data.HasRepeatedFormFields = true;
+                    data.FlattenedData.Add(new UserInput(location, formValue));
                 }
             }
             return formDict;

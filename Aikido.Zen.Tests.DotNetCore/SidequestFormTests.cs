@@ -1,7 +1,9 @@
 using System.Text;
+using Aikido.Zen.Core;
 using Aikido.Zen.DotNetCore.Middleware;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Primitives;
+using Moq;
 
 namespace Aikido.Zen.Tests.DotNetCore
 {
@@ -39,7 +41,7 @@ namespace Aikido.Zen.Tests.DotNetCore
         [TestCase("text/plain", "a=1", 10)]
         [TestCase("application/x-www-form-urlencoded", "a=1&%61=2", 16)]
         [TestCase("application/x-www-form-urlencoded", "A=1&a=2", 16)]
-        [TestCase("application/x-www-form-urlencoded", "a=%ZZ", 16)]
+        [TestCase("application/json", "{", 16)]
         public async Task InvalidFormLeavesBodyForTheApp(string contentType, string body, int limit)
         {
             Assert.That(await ReadForm(contentType, body, ["a"], limit), Is.Null);
@@ -47,10 +49,11 @@ namespace Aikido.Zen.Tests.DotNetCore
 
         [TestCase("answer=one&answer=two", null)]
         [TestCase("answer&answer=two", null)]
-        [TestCase("ignored&answer=two", "two")]
+        [TestCase("ignored&answer=two", null)]
         [TestCase("answer=one%2Ctwo", "one,two")]
+        [TestCase("answer=%ZZ", "%ZZ")]
         [TestCase("answer=", "")]
-        public async Task UrlEncodedUsesAspNetCoreFieldValues(string body, string? expected)
+        public async Task UrlEncodedUsesCapturedFieldValues(string body, string? expected)
         {
             var selected = await ReadForm("application/x-www-form-urlencoded", body, ["answer"]);
             Assert.That(selected?["answer"], Is.EqualTo(expected));
@@ -92,15 +95,25 @@ namespace Aikido.Zen.Tests.DotNetCore
             int limit = 512, StringValues encoding = default)
         {
             var bytes = Encoding.UTF8.GetBytes(body);
-            using var stream = new MemoryStream(bytes) { Position = 2 };
+            var mock = new Mock<MemoryStream>(bytes) { CallBase = true };
+            using var stream = mock.Object;
             var request = new DefaultHttpContext().Request;
             request.Body = stream;
+            request.Method = "POST";
+            request.Host = new HostString("localhost");
+            request.Scheme = "http";
+            request.Path = "/form";
             request.Headers.ContentType = type;
             if (encoding.Count > 0)
             {
                 request.Headers.ContentEncoding = encoding;
             }
-            var fieldsRead = await request.ReadSidequestFormAsync(fields, limit, CancellationToken.None);
+            await new ContextMiddleware([]).InvokeAsync(request.HttpContext, _ => Task.CompletedTask);
+            var context = (Context)request.HttpContext.Items["Aikido.Zen.Context"]!;
+            stream.Position = 2;
+            mock.Invocations.Clear();
+            var fieldsRead = request.GetSidequestFields(context, fields, limit);
+            Assert.That(mock.Invocations.Any(call => call.Method.Name.StartsWith("Read")), Is.False);
             Assert.That(stream.Position, Is.EqualTo(2));
             Assert.That(stream.ToArray(), Is.EqualTo(bytes));
             return fieldsRead;

@@ -123,19 +123,34 @@ namespace Aikido.Zen.Core.Api
                 try
                 {
                     using (var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
-                    using (var body = await HttpHelper.ReadBodyWithinLimitAsync(stream, MaxSidequestResponseBytes, cancellationToken).ConfigureAwait(false))
+                    using (var json = await ReadSidequestJson(stream, cancellationToken).ConfigureAwait(false))
                     {
-                        if (body == null) return null;
-                        using (var json = JsonDocument.Parse(body))
-                        {
-                            return SidequestAction.Parse(json.RootElement, SidequestJsonOptions);
-                        }
+                        return json == null ? null : SidequestAction.Parse(json.RootElement, SidequestJsonOptions);
                     }
                 }
                 catch (JsonException)
                 {
                     return null;
                 }
+            }
+        }
+
+        private static async Task<JsonDocument> ReadSidequestJson(Stream stream, CancellationToken cancellationToken)
+        {
+            using (var body = new MemoryStream())
+            {
+                var buffer = new byte[8192];
+                while (true)
+                {
+                    var remaining = MaxSidequestResponseBytes - (int)body.Length;
+                    var read = await stream.ReadAsync(buffer, 0, Math.Min(buffer.Length, remaining + 1), cancellationToken).ConfigureAwait(false);
+                    if (read > remaining) return null;
+                    if (read == 0) break;
+                    body.Write(buffer, 0, read);
+                }
+
+                body.Position = 0;
+                return JsonDocument.Parse(body);
             }
         }
 
