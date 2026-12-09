@@ -374,27 +374,17 @@ namespace Aikido.Zen.Test
             Assert.That(action, Is.Null);
         }
 
-        [TestCase(0, true)]
-        [TestCase(0, false)]
-        [TestCase(1, true)]
-        [TestCase(1, false)]
-        public async Task SidequestLookupAndSubmitAcceptAtMostTwoMiB(int extraBytes, bool sendContentLength)
+        [Test]
+        public async Task SidequestLookupAndSubmitAcceptDecoysLargerThanTwoMiB()
         {
-            const int limit = 2 * 1024 * 1024;
-            var json = """{"kind":"decoy","status":200,"headers":{}}""".PadRight(limit + extraBytes);
-            var bytes = Encoding.UTF8.GetBytes(json);
-            await StartSidequestServer(app => app.MapPost("/api/runtime/sidequest/{action}", async (HttpContext http) =>
-            {
-                if (sendContentLength) http.Response.ContentLength = bytes.Length;
-                await http.Response.StartAsync();
-                await http.Response.Body.WriteAsync(bytes);
-            }));
+            var body = new byte[2 * 1024 * 1024 + 1];
+            await StartSidequestServer(app => app.MapPost("/api/runtime/sidequest/{action}", () =>
+                Results.Json(new { kind = "decoy", status = 200, headers = new Dictionary<string, string>(), bodyBase64 = body })));
             var lookup = await _runtimeApiClient.GetSidequestResponse("test-token", "192.0.2.1", null, "GET", "/demo", CancellationToken.None);
             var submit = await _runtimeApiClient.SubmitSidequestForm("test-token", "192.0.2.1", "form", new Dictionary<string, object>(), CancellationToken.None);
 
-            var expectedType = extraBytes == 0 ? typeof(SidequestDecoy) : null;
-            Assert.That(lookup?.GetType(), Is.EqualTo(expectedType));
-            Assert.That(submit?.GetType(), Is.EqualTo(expectedType));
+            Assert.That((lookup as SidequestDecoy)?.Body.Length, Is.EqualTo(body.Length));
+            Assert.That(submit?.Body.Length, Is.EqualTo(body.Length));
         }
 
         [Test]
