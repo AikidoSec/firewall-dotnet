@@ -4,7 +4,6 @@ using System.Net;
 using System.Net.Http.Json;
 using DotNet.Testcontainers.Containers;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Aikido.Zen.DotNetCore;
 using NUnit.Framework;
 using MySqlSampleApp;
 using Aikido.Zen.Core.Exceptions;
@@ -22,10 +21,7 @@ public class MySqlSampleAppTests : WebApplicationTestBase
         var factory = new WebApplicationFactory<MySqlStartup>()
             .WithWebHostBuilder(builder =>
             {
-                builder.ConfigureServices(services =>
-                {
-                    services.AddZenFirewall(options => options.UseHttpClient(MockServerClient));
-                });
+                builder.UseMockZenApi(MockServerClient);
                 builder.ConfigureAppConfiguration((context, config) =>
                 {
                     foreach (var envVar in SampleAppEnvironmentVariables)

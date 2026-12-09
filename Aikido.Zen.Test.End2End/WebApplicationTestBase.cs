@@ -43,8 +43,8 @@ namespace Aikido.Zen.Test.End2End
         /// <param name="block">Whether to enable blocking mode</param>
         protected async Task SetMode(bool disabled, bool block)
         {
-            SampleAppEnvironmentVariables["AIKIDO_DISABLE"] = disabled.ToString().ToLower();
-            SampleAppEnvironmentVariables["AIKIDO_BLOCK"] = block.ToString().ToLower();
+            Environment.SetEnvironmentVariable("AIKIDO_DISABLE", disabled ? "true" : "false");
+            Environment.SetEnvironmentVariable("AIKIDO_BLOCK", block ? "true" : "false");
             await MockServerClient.PostAsync("/api/runtime/config", JsonContent.Create(new { Block = block }));
         }
 

@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using Aikido.Zen.Core.Exceptions;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Aikido.Zen.DotNetCore;
 using NUnit.Framework;
 using UmbracoSampleApp;
 
@@ -20,13 +19,7 @@ public class UmbracoSampleAppTests : WebApplicationTestBase
             Environment.SetEnvironmentVariable(envVar.Key, envVar.Value);
         }
         var factory = new WebApplicationFactory<UmbracoSampleApp.Program>()
-            .WithWebHostBuilder(builder =>
-            {
-                builder.ConfigureServices(services =>
-                {
-                    services.AddZenFirewall(options => options.UseHttpClient(MockServerClient));
-                });
-            });
+            .WithWebHostBuilder(builder => builder.UseMockZenApi(MockServerClient));
         return DisposeAfterTest(factory);
     }
 
