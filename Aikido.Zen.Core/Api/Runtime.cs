@@ -19,7 +19,7 @@ namespace Aikido.Zen.Core.Api
         private const int MaxSidequestResponseBytes = 2 * 1024 * 1024;
         private static readonly TimeSpan SseReadTimeout = TimeSpan.FromSeconds(70);
         private readonly HttpClient _httpClient;
-        private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _sendSidequest;
+        private readonly HttpMessageInvoker _sidequestTransport;
         private static readonly JsonSerializerOptions SidequestJsonOptions = new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -34,16 +34,15 @@ namespace Aikido.Zen.Core.Api
             AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
         });
 
-        public RuntimeAPIClient()
+        public RuntimeAPIClient() : this(ApiClientHttpClientFactory.Create())
         {
-            _httpClient = ApiClientHttpClientFactory.Create();
-            _sendSidequest = SidequestTransport.SendAsync;
+            _sidequestTransport = SidequestTransport;
         }
 
         public RuntimeAPIClient(HttpClient httpClient)
         {
             _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
-            _sendSidequest = (request, token) => httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+            _sidequestTransport = httpClient;
         }
 
         public async Task<ConfigLastUpdatedAPIResponse> GetConfigLastUpdated(string token, CancellationToken cancellationToken)
@@ -120,9 +119,11 @@ namespace Aikido.Zen.Core.Api
         {
             var content = new StringContent(JsonSerializer.Serialize(payload, SidequestJsonOptions), Encoding.UTF8, "application/json");
             using (var request = APIHelper.CreateRequest(token, new Uri(EnvironmentHelper.AikidoUrl), path, HttpMethod.Post, content))
-            using (var response = await _sendSidequest(request, cancellationToken).ConfigureAwait(false))
+            using (var response = await (_sidequestTransport is HttpClient client
+                ? client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                : _sidequestTransport.SendAsync(request, cancellationToken)).ConfigureAwait(false))
             {
-                if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentLength > MaxSidequestResponseBytes)
+                if (response.StatusCode != HttpStatusCode.OK)
                 {
                     return null;
                 }
