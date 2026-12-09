@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
 using Aikido.Zen.Core.Models;
@@ -20,6 +21,24 @@ namespace Aikido.Zen.Core.Helpers
     {
         // Above ASP.NET Core's default (1024), so apps that raised their limit are still inspected.
         private const int MaxFormValueCount = 10_000;
+
+        internal static async Task<MemoryStream> ReadBodyWithinLimitAsync(Stream source, int limit, CancellationToken cancellationToken)
+        {
+            var body = new MemoryStream();
+            var buffer = new byte[8192];
+            while (true)
+            {
+                var remaining = limit - body.Length;
+                var read = await source.ReadAsync(buffer, 0, (int)Math.Min(buffer.Length, remaining + 1), cancellationToken).ConfigureAwait(false);
+                if (read > remaining) return null;
+                if (read == 0)
+                {
+                    body.Position = 0;
+                    return body;
+                }
+                body.Write(buffer, 0, read);
+            }
+        }
 
         /// <summary>
         /// Represents the result of processing HTTP request data

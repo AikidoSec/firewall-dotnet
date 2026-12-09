@@ -23,13 +23,13 @@ namespace Aikido.Zen.Tests.DotNetCore
         }
 
         [Test]
-        public async Task UrlEncodedSelectsLiteralCaseSensitiveKeysAndKeepsStrings()
+        public async Task UrlEncodedUsesCaseInsensitiveLookupsAndKeepsStrings()
         {
             var selected = await ReadForm("application/x-www-form-urlencoded; charset=UTF-8",
-                "A=true&a=false&na%5Bme%5D=Caf%C3%A9+au+lait&x.y=42&private=skip", ["A", "na[me]", "x.y"]);
+                "A=true&na%5Bme%5D=Caf%C3%A9+au+lait&x.y=42&private=skip", ["a", "A", "na[me]", "x.y"]);
             Assert.That(selected, Is.EqualTo(new Dictionary<string, object>
             {
-                ["A"] = "true", ["na[me]"] = "Café au lait", ["x.y"] = "42"
+                ["a"] = "true", ["na[me]"] = "Café au lait", ["x.y"] = "42"
             }));
         }
 
@@ -38,18 +38,32 @@ namespace Aikido.Zen.Tests.DotNetCore
         [TestCase("application/json; charset=utf-16", "{}", 10)]
         [TestCase("text/plain", "a=1", 10)]
         [TestCase("application/x-www-form-urlencoded", "a=1&%61=2", 16)]
+        [TestCase("application/x-www-form-urlencoded", "A=1&a=2", 16)]
+        [TestCase("application/x-www-form-urlencoded", "a=%ZZ", 16)]
         public async Task InvalidFormLeavesBodyForTheApp(string contentType, string body, int limit)
         {
             Assert.That(await ReadForm(contentType, body, ["a"], limit), Is.Null);
         }
 
         [TestCase("answer=one&answer=two", null)]
+        [TestCase("answer&answer=two", null)]
+        [TestCase("ignored&answer=two", "two")]
         [TestCase("answer=one%2Ctwo", "one,two")]
         [TestCase("answer=", "")]
-        public async Task RepeatedFieldsAndLiteralCommas(string body, string? expected)
+        public async Task UrlEncodedUsesAspNetCoreFieldValues(string body, string? expected)
         {
             var selected = await ReadForm("application/x-www-form-urlencoded", body, ["answer"]);
             Assert.That(selected?["answer"], Is.EqualTo(expected));
+        }
+
+        [TestCase(32769, false)]
+        [TestCase(32770, true)]
+        [TestCase(int.MaxValue, true)]
+        public async Task FormHonorsConfiguredByteLimit(int limit, bool accepted)
+        {
+            var value = new string('x', 32 * 1024);
+            var fields = await ReadForm("application/x-www-form-urlencoded", "a=" + value, ["a"], limit);
+            Assert.That(fields?["a"], Is.EqualTo(accepted ? value : null));
         }
 
         [Test]

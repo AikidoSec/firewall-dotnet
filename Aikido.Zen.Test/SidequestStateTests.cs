@@ -49,15 +49,15 @@ namespace Aikido.Zen.Test
         }
 
         [Test]
-        public void SettingsAreBoundedAndDisablingTakesEffectImmediately()
+        public void ConfiguredLimitsAreAppliedAndDisablingTakesEffectImmediately()
         {
             var config = Config(SnapshotTime, IPv4);
             config.ResponseTimeoutMs = 2000;
             config.MaxBodySizeBytes = 64 * 1024;
             _state.ApplyConfig(config);
             var settings = _state.GetSettingsForIp(IPv4);
-            Assert.That(settings.ResponseTimeoutMs, Is.EqualTo(1000));
-            Assert.That(settings.MaxBodySizeBytes, Is.EqualTo(32 * 1024));
+            Assert.That(settings.ResponseTimeoutMs, Is.EqualTo(2000));
+            Assert.That(settings.MaxBodySizeBytes, Is.EqualTo(64 * 1024));
             Assert.That(settings.MaxInflightRequests, Is.EqualTo(4));
 
             config.UpdatedAt++;

@@ -40,30 +40,23 @@ namespace Aikido.Zen.DotNetCore.Middleware
                 return null;
             }
 
-            var bytes = new byte[limit + 1];
-            var count = 0;
             var position = body.Position;
             try
             {
                 body.Position = 0;
-                while (count < bytes.Length)
-                {
-                    var read = await body.ReadAsync(bytes, count, bytes.Length - count, cancellationToken).ConfigureAwait(false);
-                    if (read == 0) break;
-                    count += read;
-                }
+                using var buffer = await HttpHelper.ReadBodyWithinLimitAsync(body, limit, cancellationToken).ConfigureAwait(false);
+                if (buffer == null) return null;
+                return json
+                    ? ReadJson(buffer.GetBuffer(), (int)buffer.Length, fields)
+                    : await ReadUrlEncodedAsync(buffer, fields, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
                 body.Position = position;
             }
-
-            if (count > limit) return null;
-            var allowed = new HashSet<string>(fields, StringComparer.Ordinal);
-            return json ? ReadJson(bytes, count, allowed) : ReadUrlEncoded(bytes, count, allowed);
         }
 
-        private static Dictionary<string, object> ReadJson(byte[] bytes, int count, HashSet<string> allowed)
+        private static Dictionary<string, object> ReadJson(byte[] bytes, int count, string[] allowed)
         {
             var values = new Dictionary<string, object>();
             Utf8.GetCharCount(bytes, 0, count);
@@ -90,38 +83,29 @@ namespace Aikido.Zen.DotNetCore.Middleware
             return values;
         }
 
-        private static Dictionary<string, object> ReadUrlEncoded(byte[] bytes, int count, HashSet<string> allowed)
+        private static async Task<Dictionary<string, object>> ReadUrlEncodedAsync(MemoryStream buffer, string[] fields, CancellationToken cancellationToken)
         {
-            var values = new Dictionary<string, object>();
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            for (var start = 0; start < count;)
+            var bytes = buffer.GetBuffer();
+            var count = (int)buffer.Length;
+            for (var i = 0; i < count; i++)
             {
-                var end = Array.IndexOf(bytes, (byte)'&', start, count - start);
-                if (end < 0) end = count;
-                if (end > start)
-                {
-                    var equals = Array.IndexOf(bytes, (byte)'=', start, end - start);
-                    if (equals < 0) equals = end;
-                    var key = Decode(bytes, start, equals);
-                    var value = Decode(bytes, Math.Min(equals + 1, end), end);
-                    if (!seen.Add(key)) return null;
-                    if (allowed.Contains(key)) values.Add(key, value);
-                }
-                start = end + 1;
+                if (bytes[i] == '%' && (count - i < 3 || !Uri.IsHexDigit((char)bytes[i + 1]) || !Uri.IsHexDigit((char)bytes[i + 2])))
+                    return null;
+            }
+            Utf8.GetCharCount(WebUtility.UrlDecodeToBytes(bytes, 0, count));
+
+            var formRequest = new DefaultHttpContext().Request;
+            formRequest.ContentType = "application/x-www-form-urlencoded";
+            formRequest.Body = buffer;
+            var form = await formRequest.ReadFormAsync(cancellationToken).ConfigureAwait(false);
+            if (form.Any(pair => pair.Value.Count != 1)) return null;
+
+            var values = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            foreach (var field in fields)
+            {
+                if (form.TryGetValue(field, out var value)) values[field] = value[0];
             }
             return values;
-        }
-
-        private static string Decode(byte[] bytes, int start, int end)
-        {
-            for (var i = start; i < end; i++)
-            {
-                if (bytes[i] == '%' && (i + 2 >= end || !Uri.IsHexDigit((char)bytes[i + 1]) || !Uri.IsHexDigit((char)bytes[i + 2])))
-                {
-                    throw new FormatException("Invalid form encoding");
-                }
-            }
-            return Utf8.GetString(WebUtility.UrlDecodeToBytes(bytes, start, end - start));
         }
     }
 }
