@@ -31,6 +31,7 @@ jobs:
                         "8.0.x",
                         "9.0.x",
                         "10.0.x",
+                        "11.0.x",
                     ]
             fail-fast: false
 
@@ -53,11 +54,10 @@ jobs:
                   restore-keys: |
                       ${{ runner.os }}-nuget-
 
-            - name: Setup .NET
-              if: ${{ matrix.dotnet-version == '6.0.x' || matrix.dotnet-version == '7.0.x' }} # .NET Framework and .NET Core 8/9/10 are built-in
+            - name: Setup .NET SDK
               uses: actions/setup-dotnet@baa11fbfe1d6520db94683bd5c7a3818018e4309 # v5.1.0
               with:
-                  dotnet-version: ${{ matrix.dotnet-version }}
+                  dotnet-version: 11.0.x
 
             - name: Add msbuild to PATH
               uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2.0.0
@@ -75,7 +75,7 @@ jobs:
                   dotnet cake --target=Test --configuration=Release --framework="$env:DOTNET_VERSION"
 
             - name: Upload coverage to Codecov
-              if: ${{ matrix.dotnet-version == '10.0.x' }} # Aikido.Zen.Tests targets net10 only
+              if: ${{ matrix.dotnet-version == '11.0.x' }}
               uses: codecov/codecov-action@b9fd7d16f6d7d1b5d2bec1a2887e65ceed900238 # v4
               continue-on-error: true
               with:
@@ -85,7 +85,7 @@ jobs:
                   slug: AikidoSec/firewall-dotnet
 
             - name: Upload coverage to Aikido
-              if: ${{ matrix.dotnet-version == '10.0.x' && startsWith(github.ref, 'refs/heads/') }} # Aikido.Zen.Tests targets net10 only
+              if: ${{ matrix.dotnet-version == '11.0.x' && startsWith(github.ref, 'refs/heads/') }}
               uses: AikidoSec/code-coverage-github-action@e0637ab96a560c1ab11671c41a4a4668075bae0e # v2.1.1
               with:
                   file-paths: coverage/lcov.info

@@ -15,6 +15,7 @@
     <PackageVersion>$(Version)</PackageVersion>
     <!-- Forward the publish RID through project references so Core copies the matching native library. -->
     <IsRidAgnostic>false</IsRidAgnostic>
+    <HarmonyVersion>3.0.0-rc.10</HarmonyVersion>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 </Project>

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "dependencies": {
-    "net10.0": {
+    "net11.0": {
       "coverlet.collector": {
         "type": "Direct",
         "requested": "[6.0.0, )",
@@ -31,10 +31,7 @@
         "type": "Direct",
         "requested": "[3.14.0, )",
         "resolved": "3.14.0",
-        "contentHash": "R7iPwD7kbOaP3o2zldWJbWeMQAvDKD0uld27QvA3PAALl1unl7x0v2J7eGiJOYjimV/BuGT4VJmr45RjS7z4LA==",
-        "dependencies": {
-          "NETStandard.Library": "2.0.0"
-        }
+        "contentHash": "R7iPwD7kbOaP3o2zldWJbWeMQAvDKD0uld27QvA3PAALl1unl7x0v2J7eGiJOYjimV/BuGT4VJmr45RjS7z4LA=="
       },
       "NUnit.Analyzers": {
         "type": "Direct",
@@ -55,8 +52,8 @@
       },
       "Lib.Harmony": {
         "type": "Transitive",
-        "resolved": "2.4.2",
-        "contentHash": "D2X9ojVjqbqdqWVK3VQETrEb56yVoXxtEp6tP5UvW0PP+bA4uJiswqOxF8GhH02ECwyevUa9vwhwdLzyXfksbw=="
+        "resolved": "3.0.0-rc.10",
+        "contentHash": "GNTzwHz5COj9ulxTzy7ivHKJhJbmORXDhV5jBHgJA3sRhI4lSCKfc8YeDknLXehH6TFvPF5vgZDdu8yw3ZuSRw=="
       },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
@@ -67,11 +64,6 @@
         "type": "Transitive",
         "resolved": "6.0.0",
         "contentHash": "TD5QHg98m3+QhgEV1YVoNMl5KtBw/4rjfxLHO0e/YV9bPUBDKntApP4xdrVtGgCeQZHVfC2EXIGsdpRNrr87Pg=="
-      },
-      "Microsoft.NETCore.Platforms": {
-        "type": "Transitive",
-        "resolved": "1.1.0",
-        "contentHash": "kz0PEW2lhqygehI/d6XsPCQzD7ff7gUJaVGPVETX611eadGsA3A877GdSlU0LRVMCTH/+P3o2iDTak+S08V2+A=="
       },
       "Microsoft.TestPlatform.ObjectModel": {
         "type": "Transitive",
@@ -90,14 +82,6 @@
           "Newtonsoft.Json": "13.0.1"
         }
       },
-      "NETStandard.Library": {
-        "type": "Transitive",
-        "resolved": "2.0.0",
-        "contentHash": "7jnbRU+L08FXKMxqUflxEXtVymWvNOrS8yHgu9s6EM8Anr6T/wIX4nZ08j/u3Asz+tCufp3YVwFSEvFTPYmBPA==",
-        "dependencies": {
-          "Microsoft.NETCore.Platforms": "1.1.0"
-        }
-      },
       "Newtonsoft.Json": {
         "type": "Transitive",
         "resolved": "13.0.1",
@@ -111,13 +95,13 @@
       "aikido.zen.core": {
         "type": "Project",
         "dependencies": {
-          "Lib.Harmony": "[2.4.2, )"
+          "Lib.Harmony": "[3.0.0-rc.10, )"
         }
       },
       "aikido.zen.dotnetcore": {
         "type": "Project",
         "dependencies": {
-          "Lib.Harmony": "[2.4.2, )",
+          "Lib.Harmony": "[3.0.0-rc.10, )",
           "Microsoft.Extensions.DependencyModel": "[6.0.0, )"
         }
       },

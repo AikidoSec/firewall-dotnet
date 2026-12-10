@@ -37,9 +37,7 @@ jobs:
           command: dotnet tool restore
       - run:
           name: Download zen binaries
-          command: |
-            dotnet tool install --global Cake.Tool
-            dotnet cake --target DownloadLibraries
+          command: DOTNET_ROLL_FORWARD=Major dotnet cake --target DownloadLibraries
       - run:
           name: Restore NuGet Packages
           command: dotnet restore
@@ -60,4 +58,4 @@ workflows:
             - checkout_code
           matrix:
             parameters:
-              dotnet_version: ["10.0"]
+              dotnet_version: ["11.0"]
