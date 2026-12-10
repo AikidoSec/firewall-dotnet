@@ -2,7 +2,7 @@ using Aikido.Zen.Core.Models;
 
 namespace Aikido.Zen.Core.Vulnerabilities
 {
-    public enum SQLInjectionDetectionResult
+    internal enum SQLInjectionDetectionResult
     {
         NotDetected = 0,
         Detected = 1,
