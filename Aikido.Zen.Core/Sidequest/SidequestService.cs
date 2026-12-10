@@ -9,7 +9,6 @@ namespace Aikido.Zen.Core.Sidequest
 {
     internal sealed class SidequestService
     {
-        private static readonly object InflightLock = new object();
         private static int _inflight;
         private readonly IRuntimeAPIClient _runtimeApi;
         private readonly CancellationToken _shutdown;
@@ -61,13 +60,10 @@ namespace Aikido.Zen.Core.Sidequest
             string contentType, CancellationToken requestAborted)
         {
             if (string.IsNullOrEmpty(rawTarget) || rawTarget[0] != '/') return null;
-            lock (InflightLock)
-            {
-                if (_inflight >= settings.MaxInflightRequests) return null;
-                _inflight++;
-            }
+            var inflight = Interlocked.Increment(ref _inflight);
             try
             {
+                if (inflight > settings.MaxInflightRequests) return null;
                 var elapsed = Stopwatch.StartNew();
                 using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(_shutdown, requestAborted))
                 {
@@ -95,7 +91,7 @@ namespace Aikido.Zen.Core.Sidequest
             }
             finally
             {
-                lock (InflightLock) _inflight--;
+                Interlocked.Decrement(ref _inflight);
             }
         }
 

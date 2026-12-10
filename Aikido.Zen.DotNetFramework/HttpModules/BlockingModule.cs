@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Threading.Tasks;
 using System.Web;
 using Aikido.Zen.Core;
@@ -98,11 +97,7 @@ namespace Aikido.Zen.DotNetFramework.HttpModules
                     response.AppendHeader(header.Key, header.Value);
                 }
                 response.AppendHeader("Cache-Control", "no-store");
-                if (decoy.Status != 204 && decoy.Status != 304)
-                {
-                    response.AppendHeader("Content-Length", decoy.Body.Length.ToString(CultureInfo.InvariantCulture));
-                }
-                if (decoy.Body.Length > 0 && !string.Equals(request.HttpMethod, "HEAD", StringComparison.OrdinalIgnoreCase))
+                if (decoy.Body.Length > 0)
                 {
                     response.BinaryWrite(decoy.Body);
                 }
