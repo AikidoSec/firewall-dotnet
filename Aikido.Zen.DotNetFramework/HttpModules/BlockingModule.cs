@@ -1,4 +1,6 @@
 using System;
+using System.Globalization;
+using System.Threading.Tasks;
 using System.Web;
 using Aikido.Zen.Core;
 using Aikido.Zen.Core.Helpers;
@@ -20,21 +22,22 @@ namespace Aikido.Zen.DotNetFramework.HttpModules
         public void Init(HttpApplication context)
         {
             LogHelper.DebugLog(Agent.Logger, "BlockingModule initialized");
-            context.PostAuthenticateRequest += Context_PostAuthenticateRequest;
+            var helper = new EventHandlerTaskAsyncHelper(Context_PostAuthenticateRequestAsync);
+            context.AddOnPostAuthenticateRequestAsync(helper.BeginEventHandler, helper.EndEventHandler);
         }
 
-        private void Context_PostAuthenticateRequest(object sender, EventArgs e)
+        private Task Context_PostAuthenticateRequestAsync(object sender, EventArgs e)
         {
             var application = (HttpApplication)sender;
-            HandleBlocking(application.Context, application.CompleteRequest);
+            return HandleBlockingAsync(application.Context, application.CompleteRequest);
         }
 
-        internal static void HandleBlocking(HttpContext httpContext, Action completeRequest)
+        internal static async Task HandleBlockingAsync(HttpContext httpContext, Action completeRequest)
         {
+            var aikidoContext = Zen.GetContext();
             try
             {
                 LogHelper.DebugLog(Agent.Logger, "Checking if request needs to be blocked");
-                var aikidoContext = Zen.GetContext();
                 var agentContext = Agent.Instance.Context;
 
                 Agent.Instance.SetBlockingMiddlewareInstalled(true);
@@ -72,8 +75,39 @@ namespace Aikido.Zen.DotNetFramework.HttpModules
                         effectiveConfig != null ? GetRetryAfterHeaderValue(effectiveConfig) : null);
                     return;
                 }
+
+                var sidequest = Agent.Instance.Sidequest;
+                var settings = sidequest.GetSettingsForIp(aikidoContext.RemoteAddress);
+                var response = httpContext.Response;
+                if (settings == null || response.HeadersWritten || agentContext.Config.IsProtectionDisabledForEndpoint(aikidoContext)) return;
+
+                var request = httpContext.Request;
+                var decoy = await sidequest.GetDecoyAsync(aikidoContext, settings, request.ServerVariables["UNENCODED_URL"] ?? request.RawUrl,
+                    request.Headers["Content-Type"], request.TimedOutToken);
+                if (decoy == null || response.HeadersWritten) return;
+
+                aikidoContext.ServedSidequest = true;
+                completeRequest();
+                response.Clear();
+                response.ClearHeaders();
+                response.TrySkipIisCustomErrors = true;
+                response.SuppressFormsAuthenticationRedirect = true;
+                response.StatusCode = decoy.Status;
+                foreach (var header in decoy.HeadersToForward)
+                {
+                    response.AppendHeader(header.Key, header.Value);
+                }
+                response.AppendHeader("Cache-Control", "no-store");
+                if (decoy.Status != 204 && decoy.Status != 304)
+                {
+                    response.AppendHeader("Content-Length", decoy.Body.Length.ToString(CultureInfo.InvariantCulture));
+                }
+                if (decoy.Body.Length > 0 && !string.Equals(request.HttpMethod, "HEAD", StringComparison.OrdinalIgnoreCase))
+                {
+                    response.BinaryWrite(decoy.Body);
+                }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (aikidoContext?.ServedSidequest != true)
             {
                 LogHelper.ErrorLog(Agent.Logger, $"Error blocking request: {ex.Message}");
             }

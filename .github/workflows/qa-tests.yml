@@ -104,4 +104,4 @@ jobs:
             MSBUILD_ARGS=/nologo /p:AikidoZenDotNetFrameworkVersion=0.0.0-qa
           app_port: 80
           max_parallel_tests: 20
-          skip_tests: test-allowed-ip-for-routes,test-api-spec-large-body,test-sidequest
+          skip_tests: test-allowed-ip-for-routes,test-api-spec-large-body

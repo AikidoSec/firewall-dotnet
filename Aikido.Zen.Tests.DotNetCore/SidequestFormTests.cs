@@ -1,5 +1,6 @@
 using System.Text;
 using Aikido.Zen.Core;
+using Aikido.Zen.Core.Sidequest;
 using Aikido.Zen.DotNetCore.Middleware;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Primitives;
@@ -119,7 +120,7 @@ namespace Aikido.Zen.Tests.DotNetCore
             var context = (Context)request.HttpContext.Items["Aikido.Zen.Context"]!;
             stream.Position = 2;
             mock.Invocations.Clear();
-            var fieldsRead = request.GetSidequestFields(context, fields, limit);
+            var fieldsRead = SidequestFormFields.Select(context, request.ContentType, fields, limit);
             Assert.That(mock.Invocations.Any(call => call.Method.Name.StartsWith("Read")), Is.False);
             Assert.That(stream.Position, Is.EqualTo(2));
             Assert.That(stream.ToArray(), Is.EqualTo(bytes));

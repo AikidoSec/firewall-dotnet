@@ -337,6 +337,7 @@ namespace Aikido.Zen.Tests.DotNetFramework
                 {
                     EndGetRequest(path, statusCode);
                 }
+                EndGetRequest("/decoy", 200, servedSidequest: true);
 
                 var heartbeat = Aikido.Zen.Core.Models.Events.Heartbeat.Create(Agent.Instance.Context);
                 var expectedRoutes = forceProtectionOff ? new[] { "/status", "/api/healthz" } : paths;
@@ -356,13 +357,13 @@ namespace Aikido.Zen.Tests.DotNetFramework
             }
         }
 
-        private void EndGetRequest(string path, int statusCode)
+        private void EndGetRequest(string path, int statusCode, bool servedSidequest = false)
         {
             var url = "http://test.local" + path;
             var httpContext = new HttpContext(new HttpRequest(string.Empty, url, string.Empty), new HttpResponse(new StringWriter()));
             httpContext.Response.StatusCode = statusCode;
             HttpContext.Current = httpContext;
-            Aikido.Zen.DotNetFramework.Zen.SetCurrentContext(new Context { Route = path, Path = path, Method = "GET", Url = url });
+            Aikido.Zen.DotNetFramework.Zen.SetCurrentContext(new Context { Route = path, Path = path, Method = "GET", Url = url, ServedSidequest = servedSidequest });
             var application = new HttpApplication();
             typeof(HttpApplication).GetField("_context", BindingFlags.NonPublic | BindingFlags.Instance)
                 .SetValue(application, httpContext);
@@ -681,7 +682,7 @@ namespace Aikido.Zen.Tests.DotNetFramework
         }
 
         [Test]
-        public void PopulateAuthenticatedUser_ThenHandleBlocking_CapturesUserOnce()
+        public async Task PopulateAuthenticatedUser_ThenHandleBlocking_CapturesUserOnce()
         {
             Agent.Instance.ClearContext();
             Agent.Instance.Context.Config.UpdateBlockedUsers(new[] { "blocked-user" });
@@ -706,7 +707,7 @@ namespace Aikido.Zen.Tests.DotNetFramework
                 Aikido.Zen.DotNetFramework.Zen.SetUserAction = _ => user;
 
                 ContextModule.PopulateAuthenticatedUser(httpContext);
-                BlockingModule.HandleBlocking(httpContext, () => { });
+                await BlockingModule.HandleBlockingAsync(httpContext, () => { });
 
                 var capturedUser = Agent.Instance.Context.Users.Single(u => u.Id == user.Id);
 

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using System.Web;
 using Aikido.Zen.Core;
 using Aikido.Zen.Core.Models;
@@ -60,7 +61,7 @@ namespace Aikido.Zen.Tests.DotNetFramework
         }
 
         [Test]
-        public void HandleBlocking_BlocksRequest_WhenContextUserIsBlocked()
+        public async Task HandleBlocking_BlocksRequest_WhenContextUserIsBlocked()
         {
             Agent.Instance.ClearContext();
             Agent.Instance.Context.Config.UpdateBlockedUsers(new[] { "blocked-user" });
@@ -85,7 +86,7 @@ namespace Aikido.Zen.Tests.DotNetFramework
                 FrameworkZen.SetCurrentContext(aikidoContext);
                 var completed = false;
 
-                BlockingModule.HandleBlocking(httpContext, () => completed = true);
+                await BlockingModule.HandleBlockingAsync(httpContext, () => completed = true);
 
                 Assert.Multiple(() =>
                 {
