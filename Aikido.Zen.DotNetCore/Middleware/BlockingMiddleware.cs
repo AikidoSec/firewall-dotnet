@@ -57,7 +57,8 @@ namespace Aikido.Zen.DotNetCore.Middleware
                     return;
                 }
 
-                if (await context.TryServeSidequestAsync(aikidoContext, agent))
+                await context.TryServeSidequestAsync(aikidoContext, agent);
+                if (aikidoContext.ServedSidequest)
                 {
                     return;
                 }

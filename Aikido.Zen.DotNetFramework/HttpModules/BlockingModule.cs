@@ -37,9 +37,10 @@ namespace Aikido.Zen.DotNetFramework.HttpModules
             try
             {
                 LogHelper.DebugLog(Agent.Logger, "Checking if request needs to be blocked");
-                var agentContext = Agent.Instance.Context;
+                var agent = Agent.Instance;
+                var agentContext = agent.Context;
 
-                Agent.Instance.SetBlockingMiddlewareInstalled(true);
+                agent.SetBlockingMiddlewareInstalled(true);
 
                 // If the context is missing or bypassed, skip blocking checks
                 if (Context.IsNullOrBypassed(aikidoContext))
@@ -48,9 +49,9 @@ namespace Aikido.Zen.DotNetFramework.HttpModules
                 }
 
                 // block the request if the user is blocked
-                if (Agent.Instance.Context.IsBlocked(aikidoContext, out var reason))
+                if (agentContext.IsBlocked(aikidoContext, out var reason))
                 {
-                    Agent.Instance.Context.AddAbortedRequest();
+                    agentContext.AddAbortedRequest();
                     LogHelper.DebugLog(Agent.Logger, $"Request blocked: {HttpUtility.HtmlEncode(reason)}");
                     CompleteRequestWithResponse(
                         httpContext,
@@ -65,7 +66,7 @@ namespace Aikido.Zen.DotNetFramework.HttpModules
 
                 if (!isAllowed)
                 {
-                    Agent.Instance.Context.AddRateLimitedRequest();
+                    agentContext.AddRateLimitedRequest();
                     CompleteRequestWithResponse(
                         httpContext,
                         429,
@@ -75,36 +76,40 @@ namespace Aikido.Zen.DotNetFramework.HttpModules
                     return;
                 }
 
-                var sidequest = Agent.Instance.Sidequest;
-                var settings = sidequest.GetSettingsForIp(aikidoContext.RemoteAddress);
-                var response = httpContext.Response;
-                if (settings == null || response.HeadersWritten || agentContext.Config.IsProtectionDisabledForEndpoint(aikidoContext)) return;
-
-                var request = httpContext.Request;
-                var decoy = await sidequest.GetDecoyAsync(aikidoContext, settings, request.ServerVariables["UNENCODED_URL"] ?? request.RawUrl,
-                    request.Headers["Content-Type"], request.TimedOutToken);
-                if (decoy == null || response.HeadersWritten) return;
-
-                aikidoContext.ServedSidequest = true;
-                completeRequest();
-                response.Clear();
-                response.ClearHeaders();
-                response.TrySkipIisCustomErrors = true;
-                response.SuppressFormsAuthenticationRedirect = true;
-                response.StatusCode = decoy.Status;
-                foreach (var header in decoy.HeadersToForward)
-                {
-                    response.AppendHeader(header.Key, header.Value);
-                }
-                response.AppendHeader("Cache-Control", "no-store");
-                if (decoy.Body.Length > 0)
-                {
-                    response.BinaryWrite(decoy.Body);
-                }
+                await TryServeSidequestAsync(httpContext, aikidoContext, agent, completeRequest);
             }
             catch (Exception ex) when (aikidoContext?.ServedSidequest != true)
             {
                 LogHelper.ErrorLog(Agent.Logger, $"Error blocking request: {ex.Message}");
+            }
+        }
+
+        private static async Task TryServeSidequestAsync(HttpContext http, Context context, Agent agent, Action completeRequest)
+        {
+            var settings = agent.GetSidequestSettingsForRequest(context);
+            var response = http.Response;
+            if (settings == null || response.HeadersWritten) return;
+
+            var request = http.Request;
+            var rawTarget = request.ServerVariables["UNENCODED_URL"] ?? request.RawUrl;
+            var decoy = await agent.Sidequest.GetDecoyAsync(context, settings, rawTarget, request.Headers["Content-Type"], request.TimedOutToken);
+            if (decoy == null || response.HeadersWritten) return;
+
+            context.ServedSidequest = true;
+            completeRequest();
+            response.Clear();
+            response.ClearHeaders();
+            response.TrySkipIisCustomErrors = true;
+            response.SuppressFormsAuthenticationRedirect = true;
+            response.StatusCode = decoy.Status;
+            foreach (var header in decoy.HeadersToForward)
+            {
+                response.AppendHeader(header.Key, header.Value);
+            }
+            response.AppendHeader("Cache-Control", "no-store");
+            if (decoy.Body.Length > 0)
+            {
+                response.BinaryWrite(decoy.Body);
             }
         }
 

@@ -6,19 +6,15 @@ namespace Aikido.Zen.DotNetCore.Middleware
 {
     internal static class SidequestHandler
     {
-        internal static async Task<bool> TryServeSidequestAsync(this HttpContext http, Context context, Agent agent)
+        internal static async Task TryServeSidequestAsync(this HttpContext http, Context context, Agent agent)
         {
-            var sidequest = agent.Sidequest;
-            var settings = sidequest.GetSettingsForIp(context.RemoteAddress);
-            if (settings == null || http.Response.HasStarted || agent.Context.Config.IsProtectionDisabledForEndpoint(context))
-            {
-                return false;
-            }
+            var settings = agent.GetSidequestSettingsForRequest(context);
+            var response = http.Response;
+            if (settings == null || response.HasStarted) return;
 
             var rawTarget = http.Features.Get<IHttpRequestFeature>()?.RawTarget;
-            var decoy = await sidequest.GetDecoyAsync(context, settings, rawTarget, http.Request.ContentType, http.RequestAborted);
-            var response = http.Response;
-            if (decoy == null || response.HasStarted) return false;
+            var decoy = await agent.Sidequest.GetDecoyAsync(context, settings, rawTarget, http.Request.ContentType, http.RequestAborted);
+            if (decoy == null || response.HasStarted) return;
 
             context.ServedSidequest = true;
             response.StatusCode = decoy.Status;
@@ -34,7 +30,6 @@ namespace Aikido.Zen.DotNetCore.Middleware
             {
                 await response.Body.WriteAsync(decoy.Body, http.RequestAborted);
             }
-            return true;
         }
     }
 }
