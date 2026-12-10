@@ -166,7 +166,10 @@ namespace Aikido.Zen.DotNetFramework.HttpModules
                     return;
                 }
 
-                if (aikidoContext.ServedSidequest) return;
+                if (aikidoContext.ServedSidequest)
+                {
+                    return;
+                }
 
                 int statusCode = httpContext.Response.StatusCode;
                 var attackWaveDetector = Agent.Instance.AttackWaveDetector;
