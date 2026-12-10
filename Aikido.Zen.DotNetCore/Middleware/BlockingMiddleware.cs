@@ -58,16 +58,16 @@ namespace Aikido.Zen.DotNetCore.Middleware
                 }
 
                 await context.TryServeSidequestAsync(aikidoContext, agent);
-                if (aikidoContext.ServedSidequest)
-                {
-                    return;
-                }
             }
             catch (Exception ex) when (!aikidoContext.ServedSidequest)
             {
                 LogHelper.ErrorLog(Agent.Logger, $"Error blocking request: {ex.Message}");
             }
-            await next(context);
+
+            if (!aikidoContext.ServedSidequest)
+            {
+                await next(context);
+            }
         }
 
         internal static string GetRetryAfterHeaderValue(RateLimitingConfig config)
