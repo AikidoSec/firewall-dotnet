@@ -1161,7 +1161,7 @@
       "aikido.zen.dotnetframework": {
         "type": "Project",
         "dependencies": {
-          "Aikido.Zen.Core": "[1.2.5, )",
+          "Aikido.Zen.Core": "[0.0.0-dev, )",
           "Azure.Core": "[1.38.0, )",
           "Azure.Identity": "[1.11.4, )",
           "EntityFramework": "[6.4.4, )",
