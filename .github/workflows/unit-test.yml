@@ -55,15 +55,9 @@ jobs:
                       ${{ runner.os }}-nuget-
 
             - name: Setup .NET SDK
-              uses: actions/setup-dotnet@baa11fbfe1d6520db94683bd5c7a3818018e4309
-              with:
-                  dotnet-version: 11.0.x
-
-            - name: Setup older .NET versions
-              if: ${{ matrix.dotnet-version == '6.0.x' || matrix.dotnet-version == '7.0.x' }}
               uses: actions/setup-dotnet@baa11fbfe1d6520db94683bd5c7a3818018e4309 # v5.1.0
               with:
-                  dotnet-version: ${{ matrix.dotnet-version }}
+                  dotnet-version: 11.0.x
 
             - name: Add msbuild to PATH
               uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2.0.0
