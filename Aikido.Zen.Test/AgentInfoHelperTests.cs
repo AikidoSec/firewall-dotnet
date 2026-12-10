@@ -19,7 +19,7 @@ namespace Aikido.Zen.Test.Helpers
             _originalBlockingValue = Environment.GetEnvironmentVariable("AIKIDO_BLOCK");
             _originalLambdaValue = Environment.GetEnvironmentVariable("AWS_LAMBDA_FUNCTION_NAME");
             _originalAzureValue = Environment.GetEnvironmentVariable("WEBSITE_INSTANCE_ID");
-            AgentInfoHelper.SetAgentAssembly(typeof(AgentInfoHelperTests).Assembly);
+            AgentInfoHelper.SetTargetFramework(typeof(AgentInfoHelperTests).Assembly);
         }
 
         [TearDown]
@@ -60,33 +60,33 @@ namespace Aikido.Zen.Test.Helpers
         }
 
         [Test]
-        public void SetAgentAssembly_ShouldAppendTargetFrameworkToPlatformVersion()
+        public void SetTargetFramework_ShouldAppendTargetFrameworkToPlatformVersion()
         {
             var assembly = typeof(AgentInfoHelperTests).Assembly;
             var expectedPlatformVersion = $"{Environment.Version} ({GetTargetFrameworkName(assembly)})";
 
-            AgentInfoHelper.SetAgentAssembly(assembly);
-            AgentInfoHelper.SetAgentAssembly(assembly);
+            AgentInfoHelper.SetTargetFramework(assembly);
+            AgentInfoHelper.SetTargetFramework(assembly);
 
             Assert.That(AgentInfoHelper.GetInfo().Platform.Version, Is.EqualTo(expectedPlatformVersion));
         }
 
         [Test]
-        public void SetAgentAssembly_NullAssembly_ShouldClearPlatformVersion()
+        public void SetTargetFramework_NullAssembly_ShouldClearPlatformVersion()
         {
-            AgentInfoHelper.SetAgentAssembly(null!);
+            AgentInfoHelper.SetTargetFramework(null!);
 
             Assert.That(AgentInfoHelper.GetInfo().Platform.Version, Is.Empty);
         }
 
         [Test]
-        public void SetAgentAssembly_AssemblyWithoutTargetFramework_ShouldKeepRuntimeVersion()
+        public void SetTargetFramework_AssemblyWithoutTargetFramework_ShouldKeepRuntimeVersion()
         {
             var assembly = AssemblyBuilder.DefineDynamicAssembly(
                 new AssemblyName("AssemblyWithoutTargetFramework"),
                 AssemblyBuilderAccess.Run);
 
-            AgentInfoHelper.SetAgentAssembly(assembly);
+            AgentInfoHelper.SetTargetFramework(assembly);
 
             Assert.That(AgentInfoHelper.GetInfo().Platform.Version, Is.EqualTo(Environment.Version.ToString()));
         }

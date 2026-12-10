@@ -40,8 +40,7 @@ namespace Aikido.Zen.DotNetFramework
                 return;
             }
 
-            // set zen version
-            AgentInfoHelper.SetAgentAssembly(typeof(Zen).Assembly);
+            AgentInfoHelper.SetTargetFramework(typeof(Zen).Assembly);
             // patch the sinks
             CorePatcher.PatchSinks(GetContext);
             // setup the agent

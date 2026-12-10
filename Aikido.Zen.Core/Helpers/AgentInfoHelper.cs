@@ -12,10 +12,10 @@ namespace Aikido.Zen.Core.Helpers
     /// <summary>
     /// Helper class for retrieving agent information about the current runtime environment.
     /// </summary>
-    internal class AgentInfoHelper
+    internal static class AgentInfoHelper
     {
         public static string ZenVersion { get; } = GetZenVersion();
-        // Cache the AgentInfo object to avoid repeated creation
+
         private static readonly AgentInfo _cachedAgentInfo = new AgentInfo
         {
             Hostname = Environment.MachineName,
@@ -29,11 +29,7 @@ namespace Aikido.Zen.Core.Helpers
                 Version = Environment.Version.ToString(),
                 Arch = RuntimeInformation.ProcessArchitecture.ToString()
             },
-            IpAddress = IPHelper.Server,
-            Library = "firewall-dotnet",
-            Version = ZenVersion,
-            // Determine if running in a serverless environment
-            Serverless = Environment.GetEnvironmentVariable("AWS_LAMBDA_FUNCTION_NAME") != null || Environment.GetEnvironmentVariable("WEBSITE_INSTANCE_ID") != null
+            IpAddress = IPHelper.Server
         };
 
         /// <summary>
@@ -42,7 +38,6 @@ namespace Aikido.Zen.Core.Helpers
         /// <returns>An AgentInfo object containing the environment information.</returns>
         public static AgentInfo GetInfo()
         {
-            // Update only the fields that can change
             _cachedAgentInfo.DryMode = EnvironmentHelper.DryMode;
             _cachedAgentInfo.Serverless = Environment.GetEnvironmentVariable("AWS_LAMBDA_FUNCTION_NAME") != null || Environment.GetEnvironmentVariable("WEBSITE_INSTANCE_ID") != null;
             _cachedAgentInfo.Version = ZenVersion;
@@ -56,7 +51,7 @@ namespace Aikido.Zen.Core.Helpers
             return version?.Split('+')[0] ?? assembly.GetName().Version.ToString(3);
         }
 
-        internal static void SetAgentAssembly(Assembly assembly)
+        internal static void SetTargetFramework(Assembly assembly)
         {
             if (assembly == null)
             {

@@ -50,7 +50,7 @@ namespace Aikido.Zen.DotNetCore
                 }
             }
 
-            AgentInfoHelper.SetAgentAssembly(typeof(Zen).Assembly);
+            AgentInfoHelper.SetTargetFramework(typeof(Zen).Assembly);
             var options = _serviceProvider.GetRequiredService<IOptions<AikidoOptions>>();
 
             if (!string.IsNullOrEmpty(options?.Value?.AikidoToken))
