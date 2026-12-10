@@ -1,6 +1,5 @@
 using Aikido.Zen.Core.Models;
 using System;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -15,7 +14,7 @@ namespace Aikido.Zen.Core.Helpers
     /// </summary>
     internal class AgentInfoHelper
     {
-        public static string ZenVersion => CleanVersion(typeof(AgentInfoHelper).Assembly.GetName().Version.ToString());
+        public static string ZenVersion { get; } = GetZenVersion();
         // Cache the AgentInfo object to avoid repeated creation
         private static readonly AgentInfo _cachedAgentInfo = new AgentInfo
         {
@@ -50,27 +49,21 @@ namespace Aikido.Zen.Core.Helpers
             return _cachedAgentInfo;
         }
 
-        internal static string CleanVersion(string version)
+        private static string GetZenVersion()
         {
-            // remove the build number
-            version = version.Split('+')[0];
-            // remove 4th version number, not used by nuget
-            version = string.Join(".", version.Split('.').Take(3));
-            // remove the prerelease version
-            version = version.Split('-')[0];
-            return version;
+            var assembly = typeof(AgentInfoHelper).Assembly;
+            var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+            return version?.Split('+')[0] ?? assembly.GetName().Version.ToString(3);
         }
 
         internal static void SetAgentAssembly(Assembly assembly)
         {
             if (assembly == null)
             {
-                _cachedAgentInfo.Version = string.Empty;
                 _cachedAgentInfo.Platform.Version = string.Empty;
                 return;
             }
 
-            _cachedAgentInfo.Version = CleanVersion(assembly.GetName().Version.ToString());
             var targetFramework = assembly
                 .GetCustomAttribute<TargetFrameworkAttribute>()
                 ?.FrameworkName;

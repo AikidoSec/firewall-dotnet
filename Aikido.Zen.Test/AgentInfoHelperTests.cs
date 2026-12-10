@@ -36,6 +36,8 @@ namespace Aikido.Zen.Test.Helpers
         {
             // Act
             var agentInfo = AgentInfoHelper.GetInfo();
+            var packageVersion = typeof(AgentInfoHelper).Assembly
+                .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
 
             // Assert
             Assert.Multiple(() =>
@@ -43,7 +45,7 @@ namespace Aikido.Zen.Test.Helpers
                 // Basic properties
                 Assert.That(agentInfo.Hostname, Is.EqualTo(Environment.MachineName));
                 Assert.That(agentInfo.Library, Is.EqualTo("firewall-dotnet"));
-                Assert.That(agentInfo.Version, Is.EqualTo(AgentInfoHelper.CleanVersion(typeof(AgentInfoHelper).Assembly.GetName().Version!.ToString())));
+                Assert.That(agentInfo.Version, Is.EqualTo(packageVersion));
                 Assert.That(agentInfo.IpAddress, Is.Not.Null);
 
                 // OS Info
@@ -176,33 +178,6 @@ namespace Aikido.Zen.Test.Helpers
                 .Cast<TargetFrameworkAttribute>()
                 .Single()
                 .FrameworkName;
-        }
-
-        [Test]
-        public void CleanVersion_ShouldRemoveBuildNumber()
-        {
-            var version = "1.2.3+4";
-            var otherVersion = "1.2.3.0";
-            var cleanedVersion = AgentInfoHelper.CleanVersion(version);
-            var cleanedOtherVersion = AgentInfoHelper.CleanVersion(otherVersion);
-            Assert.That(cleanedVersion, Is.EqualTo("1.2.3"));
-            Assert.That(cleanedOtherVersion, Is.EqualTo("1.2.3"));
-        }
-
-        [Test]
-        public void CleanVersion_ShouldRemovePrereleaseVersion()
-        {
-            var version = "1.2.3-alpha";
-            var cleanedVersion = AgentInfoHelper.CleanVersion(version);
-            Assert.That(cleanedVersion, Is.EqualTo("1.2.3"));
-        }
-
-        [Test]
-        public void CleanVersion_ShouldRemoveBuildNumberAndPrereleaseVersion()
-        {
-            var version = "1.2.3+4-alpha";
-            var cleanedVersion = AgentInfoHelper.CleanVersion(version);
-            Assert.That(cleanedVersion, Is.EqualTo("1.2.3"));
         }
     }
 }
