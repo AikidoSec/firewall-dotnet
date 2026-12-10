@@ -2897,63 +2897,63 @@
       "efcoresqlitesampleapp": {
         "type": "Project",
         "dependencies": {
-          "Aikido.Zen.Core": "[1.2.5, )",
-          "Aikido.Zen.DotNetCore": "[1.2.5, )",
+          "Aikido.Zen.Core": "[0.0.0-dev, )",
+          "Aikido.Zen.DotNetCore": "[0.0.0-dev, )",
           "Microsoft.EntityFrameworkCore": "[9.0.3, )",
           "Microsoft.EntityFrameworkCore.Sqlite": "[9.0.3, )",
-          "SampleApp.Common": "[1.2.5, )"
+          "SampleApp.Common": "[0.0.0-dev, )"
         }
       },
       "mysqlsampleapp": {
         "type": "Project",
         "dependencies": {
-          "Aikido.Zen.DotNetCore": "[1.2.5, )",
+          "Aikido.Zen.DotNetCore": "[0.0.0-dev, )",
           "BouncyCastle.Cryptography": "[2.7.0, )",
           "MySql.Data": "[9.1.0, )",
           "MySqlConnector": "[2.4.0, )",
-          "SampleApp.Common": "[1.2.5, )"
+          "SampleApp.Common": "[0.0.0-dev, )"
         }
       },
       "postgressampleapp": {
         "type": "Project",
         "dependencies": {
-          "Aikido.Zen.DotNetCore": "[1.2.5, )",
+          "Aikido.Zen.DotNetCore": "[0.0.0-dev, )",
           "Npgsql": "[10.0.1, )",
-          "SampleApp.Common": "[1.2.5, )"
+          "SampleApp.Common": "[0.0.0-dev, )"
         }
       },
       "sampleapp.common": {
         "type": "Project",
         "dependencies": {
-          "Aikido.Zen.Core": "[1.2.5, )",
-          "Aikido.Zen.DotNetCore": "[1.2.5, )"
+          "Aikido.Zen.Core": "[0.0.0-dev, )",
+          "Aikido.Zen.DotNetCore": "[0.0.0-dev, )"
         }
       },
       "sqlitesampleapp": {
         "type": "Project",
         "dependencies": {
-          "Aikido.Zen.DotNetCore": "[1.2.5, )",
+          "Aikido.Zen.DotNetCore": "[0.0.0-dev, )",
           "Microsoft.Data.Sqlite": "[9.0.0, )",
-          "SampleApp.Common": "[1.2.5, )"
+          "SampleApp.Common": "[0.0.0-dev, )"
         }
       },
       "sqlserversampleapp": {
         "type": "Project",
         "dependencies": {
-          "Aikido.Zen.DotNetCore": "[1.2.5, )",
+          "Aikido.Zen.DotNetCore": "[0.0.0-dev, )",
           "Microsoft.AspNetCore.OpenApi": "[9.0.0, )",
           "Microsoft.Data.SqlClient": "[5.2.2, )",
-          "SampleApp.Common": "[1.2.5, )"
+          "SampleApp.Common": "[0.0.0-dev, )"
         }
       },
       "umbracosampleapp": {
         "type": "Project",
         "dependencies": {
-          "Aikido.Zen.DotNetCore": "[1.2.5, )",
+          "Aikido.Zen.DotNetCore": "[0.0.0-dev, )",
           "BouncyCastle.Cryptography": "[2.7.0, )",
           "Microsoft.ICU.ICU4C.Runtime": "[72.1.0.3, )",
           "MimeKit": "[4.15.1, )",
-          "SampleApp.Common": "[1.2.5, )",
+          "SampleApp.Common": "[0.0.0-dev, )",
           "Umbraco.Cms": "[17.2.2, )",
           "Umbraco.Cms.DevelopmentMode.Backoffice": "[17.2.2, )"
         }

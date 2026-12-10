@@ -15,6 +15,8 @@ jobs:
   build-package:
     runs-on: windows-2025-vs2026
     timeout-minutes: 30
+    outputs:
+      package-version: ${{ steps.version.outputs.version }}
     steps:
       - name: Checkout firewall-dotnet
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -34,6 +36,12 @@ jobs:
       - name: Install Cake Tool
         run: dotnet tool install --global Cake.Tool
 
+      - name: Read package version for the demos
+        id: version
+        run: |
+          $version = dotnet msbuild Aikido.Zen.Core/Aikido.Zen.Core.csproj -getProperty:PackageVersion
+          "version=$version" >> $env:GITHUB_OUTPUT
+
       - name: Build and pack firewall-dotnet
         run: |
           # Install dependencies
@@ -41,7 +49,7 @@ jobs:
           dotnet restore
 
           # Run Cake Script to Build and Pack
-          dotnet cake build.cake --target=CreatePackages --configuration=Release --libVersion=0.0.0-qa
+          dotnet cake build.cake --target=CreatePackages --configuration=Release
 
       - name: Upload NuGet package artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -73,7 +81,7 @@ jobs:
         with:
           dockerfile_path: ./zen-demo-dotnet-core/Dockerfile
           build_args: |
-            DOTNET_BUILD_ARGS=/p:AikidoZenDotNetCoreVersion=0.0.0-qa
+            DOTNET_BUILD_ARGS=/p:AikidoZenDotNetCoreVersion=${{ needs.build-package.outputs.package-version }}
           app_port: 8080
           skip_tests: test-api-spec-large-body
 
@@ -101,7 +109,7 @@ jobs:
         with:
           dockerfile_path: ./zen-demo-dotnet-framework/Dockerfile
           build_args: |
-            MSBUILD_ARGS=/nologo /p:AikidoZenDotNetFrameworkVersion=0.0.0-qa
+            MSBUILD_ARGS=/nologo /p:AikidoZenDotNetFrameworkVersion=${{ needs.build-package.outputs.package-version }}
           app_port: 80
           max_parallel_tests: 20
           skip_tests: test-allowed-ip-for-routes,test-api-spec-large-body

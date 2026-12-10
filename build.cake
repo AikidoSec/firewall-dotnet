@@ -15,7 +15,7 @@ if (!string.IsNullOrEmpty(framework))
 var solution = "./Aikido.Zen.sln";
 var projectName = "Aikido.Zen.Core";
 var zenInternalsVersion = "0.1.76";
-var libVersion = Argument("libVersion", "1.2.5");
+var libVersion = Argument("libVersion", XmlPeek("./Directory.Build.props", "/Project/PropertyGroup/Version"));
 
 var baseUrl = $"https://github.com/AikidoSec/zen-internals/releases/download/v{zenInternalsVersion}/";
 var librariesDir = $"./{projectName}/libraries";
@@ -127,8 +127,6 @@ Task("Build")
     {
         try
         {
-            // if the version is a prerelease, we need to remove the suffix to avoid assemblyinfo errors
-            var version = libVersion.Split('-')[0];
             var msBuildSettings = new MSBuildSettings
             {
                 Configuration = configuration,
@@ -140,7 +138,7 @@ Task("Build")
                 NodeReuse = true
             }
             .WithTarget("Build")
-            .WithProperty("version", version);
+            .WithProperty("Version", libVersion);
 
             var projects = GetFiles("./**/*.csproj")
                 .Where(p => !p.FullPath.Contains("sample-apps") && !p.FullPath.Contains("Aikido.Zen.Benchmarks"));
