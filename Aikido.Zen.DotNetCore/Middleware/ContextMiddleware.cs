@@ -17,7 +17,7 @@ namespace Aikido.Zen.DotNetCore.Middleware
     /// <summary>
     /// This middleware is used to capture the context of incoming requests.
     /// </summary>
-    public class ContextMiddleware : IMiddleware
+    internal class ContextMiddleware : IMiddleware
     {
         private readonly IEnumerable<Endpoint> _endpoints;
         public ContextMiddleware(IEnumerable<EndpointDataSource> endpointSources)
