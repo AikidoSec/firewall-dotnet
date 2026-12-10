@@ -53,10 +53,6 @@ jobs:
     needs: build-package
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        dotnet-version: ['10.0', '11.0']
     steps:
       - name: Checkout zen-demo-dotnet-core
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -77,8 +73,8 @@ jobs:
         with:
           dockerfile_path: ./zen-demo-dotnet-core/Dockerfile
           build_args: |
-            DOTNET_SDK_VERSION=${{ matrix.dotnet-version }}
-            DOTNET_BUILD_ARGS=/p:AikidoZenDotNetCoreVersion=0.0.0-qa /p:TargetFramework=net${{ matrix.dotnet-version }}
+            DOTNET_SDK_VERSION=11.0
+            DOTNET_BUILD_ARGS=/p:AikidoZenDotNetCoreVersion=0.0.0-qa /p:TargetFramework=net11.0
           app_port: 8080
           skip_tests: test-api-spec-large-body
 

@@ -1066,8 +1066,8 @@
       },
       "Lib.Harmony": {
         "type": "Transitive",
-        "resolved": "2.4.2",
-        "contentHash": "D2X9ojVjqbqdqWVK3VQETrEb56yVoXxtEp6tP5UvW0PP+bA4uJiswqOxF8GhH02ECwyevUa9vwhwdLzyXfksbw=="
+        "resolved": "3.0.0-rc.10",
+        "contentHash": "GNTzwHz5COj9ulxTzy7ivHKJhJbmORXDhV5jBHgJA3sRhI4lSCKfc8YeDknLXehH6TFvPF5vgZDdu8yw3ZuSRw=="
       },
       "Microsoft.AspNetCore.WebUtilities": {
         "type": "Transitive",
@@ -1149,7 +1149,7 @@
       "aikido.zen.core": {
         "type": "Project",
         "dependencies": {
-          "Lib.Harmony": "[2.4.2, )",
+          "Lib.Harmony": "[3.0.0-rc.10, )",
           "Microsoft.AspNetCore.Http.Abstractions": "[2.2.0, )",
           "Microsoft.AspNetCore.WebUtilities": "[2.2.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[6.0.0, )",
@@ -1169,7 +1169,7 @@
           "K4os.Compression.LZ4": "[1.3.8, )",
           "K4os.Compression.LZ4.Streams": "[1.3.8, )",
           "K4os.Hash.xxHash": "[1.0.8, )",
-          "Lib.Harmony": "[2.4.2, )",
+          "Lib.Harmony": "[3.0.0-rc.10, )",
           "Microsoft.AspNetCore.Http.Abstractions": "[2.2.0, )",
           "Microsoft.AspNetCore.Http.Features": "[2.2.0, )",
           "Microsoft.Bcl.AsyncInterfaces": "[6.0.0, )",

@@ -216,12 +216,6 @@ Task("Test")
                 .Append("--logger")
                 .AppendQuoted($"trx;LogFileName={logFilePath}");
 
-            if (project.FullPath.EndsWith("Aikido.Zen.Tests.csproj") ||
-                project.FullPath.EndsWith("Aikido.Zen.Tests.DotNetCore.csproj"))
-            {
-                testArguments.Append("--framework").Append(sdkVersion == "11.0" ? "net11.0" : "net10.0");
-            }
-
             // Only collect coverage for the main tests project.
             if (project.FullPath.EndsWith("Aikido.Zen.Tests.csproj"))
             {

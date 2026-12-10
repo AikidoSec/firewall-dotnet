@@ -15,7 +15,7 @@
     <tags>firewall .NET</tags>
     <repository type="git" url="https://github.com/AikidoSec/firewall-dotnet.git" />
     <dependencies>
-        <dependency id="Lib.Harmony" version="[2.4.2,)" />
+        <dependency id="Lib.Harmony" version="[3.0.0-rc.10,)" />
     </dependencies>
   </metadata>
   <files>

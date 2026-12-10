@@ -98,9 +98,9 @@
       },
       "Lib.Harmony": {
         "type": "Direct",
-        "requested": "[2.4.2, )",
-        "resolved": "2.4.2",
-        "contentHash": "D2X9ojVjqbqdqWVK3VQETrEb56yVoXxtEp6tP5UvW0PP+bA4uJiswqOxF8GhH02ECwyevUa9vwhwdLzyXfksbw=="
+        "requested": "[3.0.0-rc.10, )",
+        "resolved": "3.0.0-rc.10",
+        "contentHash": "GNTzwHz5COj9ulxTzy7ivHKJhJbmORXDhV5jBHgJA3sRhI4lSCKfc8YeDknLXehH6TFvPF5vgZDdu8yw3ZuSRw=="
       },
       "Microsoft.AspNetCore.Http.Abstractions": {
         "type": "Direct",
@@ -640,7 +640,7 @@
       "aikido.zen.core": {
         "type": "Project",
         "dependencies": {
-          "Lib.Harmony": "[2.4.2, )",
+          "Lib.Harmony": "[3.0.0-rc.10, )",
           "Microsoft.AspNetCore.Http.Abstractions": "[2.2.0, )",
           "Microsoft.AspNetCore.WebUtilities": "[2.2.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[6.0.0, )",
@@ -747,9 +747,9 @@
       },
       "Lib.Harmony": {
         "type": "Direct",
-        "requested": "[2.4.2, )",
-        "resolved": "2.4.2",
-        "contentHash": "D2X9ojVjqbqdqWVK3VQETrEb56yVoXxtEp6tP5UvW0PP+bA4uJiswqOxF8GhH02ECwyevUa9vwhwdLzyXfksbw=="
+        "requested": "[3.0.0-rc.10, )",
+        "resolved": "3.0.0-rc.10",
+        "contentHash": "GNTzwHz5COj9ulxTzy7ivHKJhJbmORXDhV5jBHgJA3sRhI4lSCKfc8YeDknLXehH6TFvPF5vgZDdu8yw3ZuSRw=="
       },
       "Microsoft.AspNetCore.Http.Abstractions": {
         "type": "Direct",
@@ -1294,7 +1294,7 @@
       "aikido.zen.core": {
         "type": "Project",
         "dependencies": {
-          "Lib.Harmony": "[2.4.2, )",
+          "Lib.Harmony": "[3.0.0-rc.10, )",
           "Microsoft.AspNetCore.Http.Abstractions": "[2.2.0, )",
           "Microsoft.AspNetCore.WebUtilities": "[2.2.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[6.0.0, )",
@@ -1399,9 +1399,9 @@
       },
       "Lib.Harmony": {
         "type": "Direct",
-        "requested": "[2.4.2, )",
-        "resolved": "2.4.2",
-        "contentHash": "D2X9ojVjqbqdqWVK3VQETrEb56yVoXxtEp6tP5UvW0PP+bA4uJiswqOxF8GhH02ECwyevUa9vwhwdLzyXfksbw=="
+        "requested": "[3.0.0-rc.10, )",
+        "resolved": "3.0.0-rc.10",
+        "contentHash": "GNTzwHz5COj9ulxTzy7ivHKJhJbmORXDhV5jBHgJA3sRhI4lSCKfc8YeDknLXehH6TFvPF5vgZDdu8yw3ZuSRw=="
       },
       "Microsoft.AspNetCore.Http.Abstractions": {
         "type": "Direct",
@@ -1884,7 +1884,7 @@
       "aikido.zen.core": {
         "type": "Project",
         "dependencies": {
-          "Lib.Harmony": "[2.4.2, )",
+          "Lib.Harmony": "[3.0.0-rc.10, )",
           "Microsoft.AspNetCore.Http.Abstractions": "[2.2.0, )",
           "Microsoft.AspNetCore.WebUtilities": "[2.2.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[6.0.0, )",

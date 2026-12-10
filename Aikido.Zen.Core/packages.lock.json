@@ -4,11 +4,11 @@
     ".NETStandard,Version=v2.0": {
       "Lib.Harmony": {
         "type": "Direct",
-        "requested": "[2.4.2, )",
-        "resolved": "2.4.2",
-        "contentHash": "D2X9ojVjqbqdqWVK3VQETrEb56yVoXxtEp6tP5UvW0PP+bA4uJiswqOxF8GhH02ECwyevUa9vwhwdLzyXfksbw==",
+        "requested": "[3.0.0-rc.10, )",
+        "resolved": "3.0.0-rc.10",
+        "contentHash": "GNTzwHz5COj9ulxTzy7ivHKJhJbmORXDhV5jBHgJA3sRhI4lSCKfc8YeDknLXehH6TFvPF5vgZDdu8yw3ZuSRw==",
         "dependencies": {
-          "Lib.Harmony.Ref": "2.4.2"
+          "Lib.Harmony.Ref": "3.0.0-rc.10"
         }
       },
       "Microsoft.AspNetCore.Http.Abstractions": {
@@ -103,8 +103,8 @@
       },
       "Lib.Harmony.Ref": {
         "type": "Transitive",
-        "resolved": "2.4.2",
-        "contentHash": "pK6Z6WlR6OyynJqj50SspAV3qSU4pAiFluoryxE6ad63r2BD8LHKmH40aZz+0Ve+gyyQxSXTkxBnaXs9JvTkIw==",
+        "resolved": "3.0.0-rc.10",
+        "contentHash": "Mj+TIikp0/sscVj02fnH9QL5lUyU+AA4PBc/SVrAfgnm5FURHzEBmgzrN3xvrafNzo8WmkbiYUHdHjIqQ62RQw==",
         "dependencies": {
           "System.Reflection.Emit": "4.7.0"
         }
@@ -543,14 +543,6 @@
           "System.Threading.Tasks": "4.3.0",
           "System.Threading.Tasks.Extensions": "4.3.0"
         }
-      }
-    },
-    "net11.0": {
-      "Lib.Harmony": {
-        "type": "Direct",
-        "requested": "[3.0.0-rc.10, )",
-        "resolved": "3.0.0-rc.10",
-        "contentHash": "GNTzwHz5COj9ulxTzy7ivHKJhJbmORXDhV5jBHgJA3sRhI4lSCKfc8YeDknLXehH6TFvPF5vgZDdu8yw3ZuSRw=="
       }
     }
   }

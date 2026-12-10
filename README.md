@@ -14,7 +14,7 @@ Zen is an embedded Web Application Firewall that autonomously protects your .NET
 
 Zen protects your .NET apps by preventing user input containing dangerous strings, which allow SQL injections. It runs on the same server as your .NET app for easy installation and zero maintenance.
 
-Zen for .NET currently supports onwards of .NET 4.6. The latest tested version is .NET 11.0.
+Zen supports ASP.NET Core on .NET 6 through 11 and ASP.NET on .NET Framework 4.6.1 and later.
 
 ## Features
 
@@ -71,7 +71,7 @@ Zen only works in 64-bit processes.
 
 ### .NET Core
 
-Ensure that your project runs on .NET 6, 7, 8, 9, 10 or 11. For Zen to resolve route information correctly, your application must use endpoint routing (`UseRouting`). Legacy routing middleware such as `UseMvc` is not supported. See the ASP.NET Core migration guide [here](https://learn.microsoft.com/en-us/aspnet/core/migration/22-to-30).
+Ensure that your project targets .NET 6 through 11. For Zen to resolve route information correctly, your application must use endpoint routing (`UseRouting`). Legacy routing middleware such as `UseMvc` is not supported. See the ASP.NET Core migration guide [here](https://learn.microsoft.com/en-us/aspnet/core/migration/22-to-30).
 
 - Install the package from NuGet:
 
