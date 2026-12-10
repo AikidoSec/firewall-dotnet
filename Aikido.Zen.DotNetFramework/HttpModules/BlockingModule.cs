@@ -21,11 +21,11 @@ namespace Aikido.Zen.DotNetFramework.HttpModules
         public void Init(HttpApplication context)
         {
             LogHelper.DebugLog(Agent.Logger, "BlockingModule initialized");
-            var helper = new EventHandlerTaskAsyncHelper(Context_PostAuthenticateRequestAsync);
-            context.AddOnPostAuthenticateRequestAsync(helper.BeginEventHandler, helper.EndEventHandler);
+            var helper = new EventHandlerTaskAsyncHelper(Context_PostAuthorizeRequestAsync);
+            context.AddOnPostAuthorizeRequestAsync(helper.BeginEventHandler, helper.EndEventHandler);
         }
 
-        private Task Context_PostAuthenticateRequestAsync(object sender, EventArgs e)
+        private Task Context_PostAuthorizeRequestAsync(object sender, EventArgs e)
         {
             var application = (HttpApplication)sender;
             return HandleBlockingAsync(application.Context, application.CompleteRequest);
