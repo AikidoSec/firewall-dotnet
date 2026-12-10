@@ -138,7 +138,7 @@ namespace Aikido.Zen.Core.Sidequest
         {
             using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown))
             {
-                timeout.CancelAfter(TimeSpan.FromSeconds(3));
+                timeout.CancelAfter(TimeSpan.FromSeconds(10));
                 try
                 {
                     var config = await _runtimeApi.GetSidequestConfig(token, timeout.Token).ConfigureAwait(false);
