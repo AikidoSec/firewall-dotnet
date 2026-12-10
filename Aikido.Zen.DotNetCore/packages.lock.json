@@ -290,6 +290,41 @@
         }
       }
     },
+    "net11.0": {
+      "Costura.Fody": {
+        "type": "Direct",
+        "requested": "[6.0.0, )",
+        "resolved": "6.0.0",
+        "contentHash": "3Uriu9GJABMivG0wXMJs6NQ7FNE3pylir1gZEBAWDvpii3cnrmxXnOG44MMDuIVOIk/Xhef7WZFsaCNV+py9qA==",
+        "dependencies": {
+          "Fody": "6.8.2"
+        }
+      },
+      "Fody": {
+        "type": "Direct",
+        "requested": "[6.9.0, )",
+        "resolved": "6.9.0",
+        "contentHash": "pyJRIpGmjBtxdWCa+zzCeFCKjf2hxLL8ox0ytXUH8KxlE+8PIsW3qH03LLlTarmRKmmoEBjeBqFv7VcxiqAYnQ=="
+      },
+      "Lib.Harmony": {
+        "type": "Direct",
+        "requested": "[3.0.0-rc.10, )",
+        "resolved": "3.0.0-rc.10",
+        "contentHash": "GNTzwHz5COj9ulxTzy7ivHKJhJbmORXDhV5jBHgJA3sRhI4lSCKfc8YeDknLXehH6TFvPF5vgZDdu8yw3ZuSRw=="
+      },
+      "Microsoft.Extensions.DependencyModel": {
+        "type": "Direct",
+        "requested": "[6.0.0, )",
+        "resolved": "6.0.0",
+        "contentHash": "TD5QHg98m3+QhgEV1YVoNMl5KtBw/4rjfxLHO0e/YV9bPUBDKntApP4xdrVtGgCeQZHVfC2EXIGsdpRNrr87Pg=="
+      },
+      "aikido.zen.core": {
+        "type": "Project",
+        "dependencies": {
+          "Lib.Harmony": "[3.0.0-rc.10, )"
+        }
+      }
+    },
     "net6.0": {
       "Costura.Fody": {
         "type": "Direct",

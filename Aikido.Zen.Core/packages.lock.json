@@ -544,6 +544,14 @@
           "System.Threading.Tasks.Extensions": "4.3.0"
         }
       }
+    },
+    "net11.0": {
+      "Lib.Harmony": {
+        "type": "Direct",
+        "requested": "[3.0.0-rc.10, )",
+        "resolved": "3.0.0-rc.10",
+        "contentHash": "GNTzwHz5COj9ulxTzy7ivHKJhJbmORXDhV5jBHgJA3sRhI4lSCKfc8YeDknLXehH6TFvPF5vgZDdu8yw3ZuSRw=="
+      }
     }
   }
 }

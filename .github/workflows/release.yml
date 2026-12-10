@@ -33,6 +33,7 @@ jobs:
                       6.0
                       7.0
                       8.0
+                      11.0
 
             - name: Add msbuild to PATH
               uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2.0.0
