@@ -333,6 +333,12 @@ namespace Aikido.Zen.Core
 
         internal SidequestService Sidequest { get; }
 
+        internal SidequestSettings GetSidequestSettingsForRequest(Context context)
+        {
+            var settings = Sidequest.GetSettingsForIp(context.RemoteAddress);
+            return settings != null && !Context.Config.IsProtectionDisabledForEndpoint(context) ? settings : null;
+        }
+
         /// <summary>
         /// Gets the attack wave detector instance.
         /// This instance is needed by the blocking module to process http requests

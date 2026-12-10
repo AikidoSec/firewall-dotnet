@@ -83,10 +83,14 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="BlockingModuleTests.cs" />
+    <Compile Include="IIS\IisUserBlockingTests.cs" />
     <Compile Include="ContextModuleTests.cs" />
     <Compile Include="SqlClientSinkTests.cs" />
     <Compile Include="ZenTests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Content Include="IIS\site\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Aikido.Zen.Core\Aikido.Zen.Core.csproj">

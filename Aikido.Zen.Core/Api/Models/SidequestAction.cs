@@ -46,8 +46,15 @@ namespace Aikido.Zen.Core.Api
 
     internal sealed class SidequestDecoy : SidequestAction
     {
+        private static readonly HashSet<string> ManagedHeaders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Cache-Control", "Content-Length", "Transfer-Encoding", "Trailer", "Connection",
+            "Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization", "TE", "Upgrade"
+        };
+
         public int Status { get; set; }
         public Dictionary<string, string> Headers { get; set; }
+        internal IEnumerable<KeyValuePair<string, string>> HeadersToForward => Headers.Where(header => !ManagedHeaders.Contains(header.Key));
         [JsonPropertyName("bodyBase64")]
         public byte[] Body { get; set; } = Array.Empty<byte>();
     }
