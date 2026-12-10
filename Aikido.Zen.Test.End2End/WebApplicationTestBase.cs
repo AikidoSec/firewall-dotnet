@@ -4,6 +4,7 @@ using DotNet.Testcontainers.Containers;
 using DotNet.Testcontainers.Networks;
 using Microsoft.AspNetCore.Mvc.Testing;
 using NUnit.Framework;
+using System.IO.Compression;
 using System.Net.Http.Json;
 using Aikido.Zen.Server.Mock;
 using Microsoft.AspNetCore.Hosting;
@@ -201,26 +202,27 @@ namespace Aikido.Zen.Test.End2End
         {
             var response = await base.SendAsync(request, cancellationToken);
 
-            if (response.Content.Headers.ContentEncoding.LastOrDefault() == "gzip")
+            var content = response.Content;
+            if (string.Equals(content.Headers.ContentEncoding.LastOrDefault(), "gzip", StringComparison.OrdinalIgnoreCase))
             {
-                response.Content = CreateGZipDecompressedContent(response.Content);
+                var stream = await content.ReadAsStreamAsync(cancellationToken);
+                var decoded = new StreamContent(new GZipStream(stream, CompressionMode.Decompress));
+                foreach (var header in content.Headers)
+                {
+                    decoded.Headers.TryAddWithoutValidation(header.Key, header.Value);
+                }
+
+                decoded.Headers.ContentLength = null;
+                decoded.Headers.ContentEncoding.Clear();
+                foreach (var encoding in content.Headers.ContentEncoding.SkipLast(1))
+                {
+                    decoded.Headers.ContentEncoding.Add(encoding);
+                }
+
+                response.Content = decoded;
             }
 
             return response;
-        }
-
-        private static HttpContent CreateGZipDecompressedContent(HttpContent originalContent)
-        {
-            var assembly = typeof(HttpClient).Assembly;
-
-            const string typeName = "System.Net.Http.DecompressionHandler+GZipDecompressedContent";
-            var gZipDecompressedContentType = assembly.GetType(typeName);
-            if (gZipDecompressedContentType == null)
-            {
-                throw new InvalidOperationException($"Failed to find type '{typeName}'");
-            }
-
-            return (HttpContent)Activator.CreateInstance(gZipDecompressedContentType, originalContent);
         }
     }
 }
