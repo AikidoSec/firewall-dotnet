@@ -2,7 +2,7 @@ using System;
 
 namespace Aikido.Zen.Core.Models
 {
-    internal enum SQLDialect
+    public enum SQLDialect
     {
         Generic,
         MicrosoftSQL,
