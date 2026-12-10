@@ -76,7 +76,7 @@ jobs:
 
             - name: Test Framework user blocking in IIS Classic and Integrated
               if: ${{ matrix.dotnet-version == '4.8.2' }}
-              run: ./Aikido.Zen.Tests.DotNetFramework/IIS/Test-UserBlocking.ps1
+              run: ./e2e/iis/Test-UserBlocking.ps1
 
             - name: Upload coverage to Codecov
               if: ${{ matrix.dotnet-version == '10.0.x' }} # Aikido.Zen.Tests targets net10 only
