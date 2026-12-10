@@ -1,3 +1,4 @@
+using System;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Jobs;
 using BenchmarkDotNet.Columns;
@@ -15,13 +16,15 @@ namespace Aikido.Zen.Benchmarks
         private string _userInput;
         private string _longQuery;
         private string _longUserInput;
+        private SQLDialect _dialect;
 
-        [Params(SQLDialect.MySQL, SQLDialect.PostgreSQL, SQLDialect.Generic)]
-        public SQLDialect Dialect { get; set; }
+        [Params(nameof(SQLDialect.MySQL), nameof(SQLDialect.PostgreSQL), nameof(SQLDialect.Generic))]
+        public string Dialect { get; set; }
 
         [GlobalSetup]
         public void Setup()
         {
+            _dialect = Enum.Parse<SQLDialect>(Dialect);
             _query = "SELECT * FROM users WHERE id = @id AND name LIKE @name";
             _userInput = "1'; DROP TABLE users; --";
             _longQuery = _query;
@@ -37,25 +40,25 @@ namespace Aikido.Zen.Benchmarks
         [Benchmark]
         public bool DetectSQLInjection()
         {
-            return SQLInjectionDetector.IsSQLInjection(_query, _userInput, Dialect);
+            return SQLInjectionDetector.IsSQLInjection(_query, _userInput, _dialect);
         }
 
         [Benchmark]
         public bool DetectSQLInjectionWithLongQuery()
         {
-            return SQLInjectionDetector.IsSQLInjection(_longQuery, _userInput, Dialect);
+            return SQLInjectionDetector.IsSQLInjection(_longQuery, _userInput, _dialect);
         }
 
         [Benchmark]
         public bool DetectSQLInjectionWithLongUserInput()
         {
-            return SQLInjectionDetector.IsSQLInjection(_query, _longUserInput, Dialect);
+            return SQLInjectionDetector.IsSQLInjection(_query, _longUserInput, _dialect);
         }
 
         [Benchmark]
         public bool DetectSQLInjectionWithSafeInput()
         {
-            return SQLInjectionDetector.IsSQLInjection(_query, "123", Dialect);
+            return SQLInjectionDetector.IsSQLInjection(_query, "123", _dialect);
         }
     }
 }

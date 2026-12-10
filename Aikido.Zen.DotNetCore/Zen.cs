@@ -18,13 +18,13 @@ namespace Aikido.Zen.DotNetCore
         private static IServiceProvider _serviceProvider;
         private static IHttpContextAccessor _httpContextAccessor;
 
-        public static void Initialize(IServiceProvider serviceProvider, IHttpContextAccessor httpContextAccessor)
+        internal static void Initialize(IServiceProvider serviceProvider, IHttpContextAccessor httpContextAccessor)
         {
             _serviceProvider = serviceProvider;
             _httpContextAccessor = httpContextAccessor;
         }
 
-        public static void Start()
+        internal static void Start()
         {
             // libzen_internals only available on 64
             if (!Environment.Is64BitProcess)

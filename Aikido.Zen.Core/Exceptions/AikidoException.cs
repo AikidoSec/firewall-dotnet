@@ -15,7 +15,7 @@ namespace Aikido.Zen.Core.Exceptions
         /// If not configured, uses NullLogger which safely does nothing.
         /// </summary>
         /// <param name="logger">The logger instance to use</param>
-        public static void ConfigureLogger(ILogger logger)
+        internal static void ConfigureLogger(ILogger logger)
         {
             _logger = logger ?? NullLogger.Instance;
         }
@@ -25,7 +25,7 @@ namespace Aikido.Zen.Core.Exceptions
             _logger.LogError("Aikido security exception: {Message}", Message);
         }
 
-        public static AikidoException Blocked(AttackKind kind, string operation)
+        internal static AikidoException Blocked(AttackKind kind, string operation)
         {
             switch (kind)
             {

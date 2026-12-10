@@ -5,7 +5,7 @@ using NUnit.Framework;
 
 namespace Aikido.Zen.Test
 {
-    public class SQLInjectionDetectorTests
+    internal class SQLInjectionDetectorTests
     {
         private const string InvalidSqlQuery = "SELECT * FROM users WHERE name = 'abc' OR 1=1 /*";
         private const string InvalidSqlUserInput = "abc' OR 1=1 /*";

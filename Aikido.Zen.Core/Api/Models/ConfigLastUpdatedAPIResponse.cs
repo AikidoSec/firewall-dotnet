@@ -3,7 +3,7 @@ namespace Aikido.Zen.Core.Api
     /// <summary>
     /// Represents the response from the config last updated endpoint.
     /// </summary>
-    public class ConfigLastUpdatedAPIResponse : APIResponse
+    internal class ConfigLastUpdatedAPIResponse : APIResponse
     {
         /// <summary>
         /// Gets or sets the timestamp when the configuration was last updated.
