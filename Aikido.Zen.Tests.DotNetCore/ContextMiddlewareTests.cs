@@ -115,12 +115,11 @@ namespace Aikido.Zen.Tests.DotNetCore
                 }
 
                 var heartbeat = Aikido.Zen.Core.Models.Events.Heartbeat.Create(Agent.Instance.Context);
-                var expectedRoutes = forceProtectionOff ? new[] { "/status", "/api/healthz" } : paths;
                 Assert.Multiple(() =>
                 {
                     Assert.That(handled, Is.EqualTo(paths.Length));
-                    Assert.That(heartbeat.Stats.Requests.Total, Is.EqualTo(forceProtectionOff ? 0 : 1));
-                    Assert.That(heartbeat.Routes.Select(route => route.Path), Is.EquivalentTo(expectedRoutes));
+                    Assert.That(heartbeat.Stats.Requests.Total, Is.EqualTo(1));
+                    Assert.That(heartbeat.Routes.Select(route => route.Path), Is.EquivalentTo(paths));
                 });
             }
             finally

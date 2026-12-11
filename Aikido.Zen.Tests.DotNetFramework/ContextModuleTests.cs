@@ -340,11 +340,10 @@ namespace Aikido.Zen.Tests.DotNetFramework
                 EndGetRequest("/decoy", 200, servedSidequest: true);
 
                 var heartbeat = Aikido.Zen.Core.Models.Events.Heartbeat.Create(Agent.Instance.Context);
-                var expectedRoutes = forceProtectionOff ? new[] { "/status", "/api/healthz" } : paths;
                 Assert.Multiple(() =>
                 {
-                    Assert.That(heartbeat.Stats.Requests.Total, Is.EqualTo(forceProtectionOff ? 0 : 1));
-                    Assert.That(heartbeat.Routes.Select(route => route.Path), Is.EquivalentTo(expectedRoutes));
+                    Assert.That(heartbeat.Stats.Requests.Total, Is.EqualTo(1));
+                    Assert.That(heartbeat.Routes.Select(route => route.Path), Is.EquivalentTo(paths));
                     Assert.That(Aikido.Zen.DotNetFramework.Zen.GetContext(), Is.Null);
                 });
             }
