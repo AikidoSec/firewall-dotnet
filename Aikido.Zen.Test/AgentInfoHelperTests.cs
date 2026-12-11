@@ -19,7 +19,7 @@ namespace Aikido.Zen.Test.Helpers
             _originalBlockingValue = Environment.GetEnvironmentVariable("AIKIDO_BLOCK");
             _originalLambdaValue = Environment.GetEnvironmentVariable("AWS_LAMBDA_FUNCTION_NAME");
             _originalAzureValue = Environment.GetEnvironmentVariable("WEBSITE_INSTANCE_ID");
-            AgentInfoHelper.SetAgentAssembly(typeof(AgentInfoHelperTests).Assembly);
+            AgentInfoHelper.SetTargetFramework(typeof(AgentInfoHelperTests).Assembly);
         }
 
         [TearDown]
@@ -36,6 +36,8 @@ namespace Aikido.Zen.Test.Helpers
         {
             // Act
             var agentInfo = AgentInfoHelper.GetInfo();
+            var packageVersion = typeof(AgentInfoHelper).Assembly
+                .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
 
             // Assert
             Assert.Multiple(() =>
@@ -43,7 +45,7 @@ namespace Aikido.Zen.Test.Helpers
                 // Basic properties
                 Assert.That(agentInfo.Hostname, Is.EqualTo(Environment.MachineName));
                 Assert.That(agentInfo.Library, Is.EqualTo("firewall-dotnet"));
-                Assert.That(agentInfo.Version, Is.EqualTo(AgentInfoHelper.CleanVersion(typeof(AgentInfoHelper).Assembly.GetName().Version!.ToString())));
+                Assert.That(agentInfo.Version, Is.EqualTo(packageVersion));
                 Assert.That(agentInfo.IpAddress, Is.Not.Null);
 
                 // OS Info
@@ -58,33 +60,33 @@ namespace Aikido.Zen.Test.Helpers
         }
 
         [Test]
-        public void SetAgentAssembly_ShouldAppendTargetFrameworkToPlatformVersion()
+        public void SetTargetFramework_ShouldAppendTargetFrameworkToPlatformVersion()
         {
             var assembly = typeof(AgentInfoHelperTests).Assembly;
             var expectedPlatformVersion = $"{Environment.Version} ({GetTargetFrameworkName(assembly)})";
 
-            AgentInfoHelper.SetAgentAssembly(assembly);
-            AgentInfoHelper.SetAgentAssembly(assembly);
+            AgentInfoHelper.SetTargetFramework(assembly);
+            AgentInfoHelper.SetTargetFramework(assembly);
 
             Assert.That(AgentInfoHelper.GetInfo().Platform.Version, Is.EqualTo(expectedPlatformVersion));
         }
 
         [Test]
-        public void SetAgentAssembly_NullAssembly_ShouldClearPlatformVersion()
+        public void SetTargetFramework_NullAssembly_ShouldClearPlatformVersion()
         {
-            AgentInfoHelper.SetAgentAssembly(null!);
+            AgentInfoHelper.SetTargetFramework(null!);
 
             Assert.That(AgentInfoHelper.GetInfo().Platform.Version, Is.Empty);
         }
 
         [Test]
-        public void SetAgentAssembly_AssemblyWithoutTargetFramework_ShouldKeepRuntimeVersion()
+        public void SetTargetFramework_AssemblyWithoutTargetFramework_ShouldKeepRuntimeVersion()
         {
             var assembly = AssemblyBuilder.DefineDynamicAssembly(
                 new AssemblyName("AssemblyWithoutTargetFramework"),
                 AssemblyBuilderAccess.Run);
 
-            AgentInfoHelper.SetAgentAssembly(assembly);
+            AgentInfoHelper.SetTargetFramework(assembly);
 
             Assert.That(AgentInfoHelper.GetInfo().Platform.Version, Is.EqualTo(Environment.Version.ToString()));
         }
@@ -176,33 +178,6 @@ namespace Aikido.Zen.Test.Helpers
                 .Cast<TargetFrameworkAttribute>()
                 .Single()
                 .FrameworkName;
-        }
-
-        [Test]
-        public void CleanVersion_ShouldRemoveBuildNumber()
-        {
-            var version = "1.2.3+4";
-            var otherVersion = "1.2.3.0";
-            var cleanedVersion = AgentInfoHelper.CleanVersion(version);
-            var cleanedOtherVersion = AgentInfoHelper.CleanVersion(otherVersion);
-            Assert.That(cleanedVersion, Is.EqualTo("1.2.3"));
-            Assert.That(cleanedOtherVersion, Is.EqualTo("1.2.3"));
-        }
-
-        [Test]
-        public void CleanVersion_ShouldRemovePrereleaseVersion()
-        {
-            var version = "1.2.3-alpha";
-            var cleanedVersion = AgentInfoHelper.CleanVersion(version);
-            Assert.That(cleanedVersion, Is.EqualTo("1.2.3"));
-        }
-
-        [Test]
-        public void CleanVersion_ShouldRemoveBuildNumberAndPrereleaseVersion()
-        {
-            var version = "1.2.3+4-alpha";
-            var cleanedVersion = AgentInfoHelper.CleanVersion(version);
-            Assert.That(cleanedVersion, Is.EqualTo("1.2.3"));
         }
     }
 }
