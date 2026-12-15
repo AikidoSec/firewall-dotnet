@@ -1,4 +1,6 @@
+using System;
 using System.Diagnostics;
+using System.Net.Sockets;
 using Aikido.Zen.Core.Models;
 using System.Runtime.CompilerServices;
 using System.Collections.Generic;
@@ -153,10 +155,27 @@ namespace Aikido.Zen.Core.Helpers
 
             if (!string.IsNullOrEmpty(ip))
             {
-                return $"ip:{ip}";
+                return $"ip:{GetIpRateLimitBucket(ip)}";
             }
 
             return null;
+        }
+
+        private static string GetIpRateLimitBucket(string ip)
+        {
+            if (ip.IndexOf(':') < 0 ||
+                !IPHelper.TryParseIp(ip, out var address) ||
+                address.AddressFamily != AddressFamily.InterNetworkV6)
+            {
+                return ip;
+            }
+
+            if (address.IsIPv4MappedToIPv6)
+            {
+                return address.MapToIPv4().ToString();
+            }
+
+            return $"{BitConverter.ToString(address.GetAddressBytes(), 0, 8)}/64";
         }
 
         private static long GetCurrentTimestamp()

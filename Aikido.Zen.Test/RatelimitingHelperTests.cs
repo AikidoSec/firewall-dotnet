@@ -613,8 +613,16 @@ namespace Aikido.Zen.Test.Helpers
             Assert.That(effectiveConfig.MaxRequests, Is.EqualTo(2));
         }
 
-        [Test]
-        public void IsRequestAllowed_ShouldRateLimitByIPWhenNoGroupOrUser()
+        [TestCase("192.0.2.1", "192.0.2.1", false)]
+        [TestCase("192.0.2.1", "192.0.2.2", true)]
+        [TestCase("2001:db8:0:1::1", "2001:0DB8:0000:0001:abcd:0:0:2", false)]
+        [TestCase("2001:db8:0:1::1", "2001:db8:0:2::1", true)]
+        [TestCase("fe80::1%en0", "fe80::2%2", false)]
+        [TestCase("::ffff:192.0.2.1", "192.0.2.1", false)]
+        [TestCase("::ffff:192.0.2.1", "0:0:0:0:0:ffff:c000:201", false)]
+        [TestCase("::ffff:192.0.2.1", "0:0:0:0:0:ffff:c000:202", true)]
+        [TestCase("2001:db8::1/64", "2001:db8::2", true)]
+        public void IsRequestAllowed_ShouldRateLimitByIPWhenNoGroupOrUser(string firstIp, string secondIp, bool secondAllowed)
         {
             // Arrange
             var endpoints = new List<EndpointConfig>
@@ -623,7 +631,7 @@ namespace Aikido.Zen.Test.Helpers
                 {
                     Method = "GET",
                     Route = "api/pets",
-                    RateLimiting = new RateLimitingConfig { Enabled = true, MaxRequests = 1, WindowSizeInMS = 1000 }
+                    RateLimiting = new RateLimitingConfig { Enabled = true, MaxRequests = 1, WindowSizeInMS = 60_000 }
                 }
             };
 
@@ -632,19 +640,21 @@ namespace Aikido.Zen.Test.Helpers
                 Method = "GET",
                 Route = "api/pets",
                 Path = "api/pets",
-                RemoteAddress = "1.2.3.4"
+                RemoteAddress = firstIp
             };
 
             var configuration = new AgentConfiguration();
 
             // Act
             var (isAllowed1, _) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
+            context.RemoteAddress = secondIp;
             var (isAllowed2, effectiveConfig) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
 
             // Assert
             Assert.That(isAllowed1, Is.True);
-            Assert.That(isAllowed2, Is.False);
+            Assert.That(isAllowed2, Is.EqualTo(secondAllowed));
             Assert.That(effectiveConfig, Is.Not.Null);
+            Assert.That(context.RemoteAddress, Is.EqualTo(secondIp));
         }
 
         [Test]
