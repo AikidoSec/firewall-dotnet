@@ -364,8 +364,9 @@ namespace Aikido.Zen.Test.Helpers
             Assert.That(effectiveConfig.MaxRequests, Is.EqualTo(2));
         }
 
-        [Test]
-        public void IsRequestAllowed_ShouldRespectWildcardMatch()
+        [TestCase("GET", "health")]
+        [TestCase("POST", "api/users")]
+        public void IsRequestAllowed_ShouldOnlyCountWildcardMatches(string method, string path)
         {
             // Arrange
             var context = new Context { Method = "GET", Route = "api/users", Path = "api/users" };
@@ -382,8 +383,11 @@ namespace Aikido.Zen.Test.Helpers
                 }
             };
 
-            // Act & Assert
-            // First two requests should be allowed
+            var unmatched = new Context { Method = method, Route = path, Path = path, User = context.User };
+            var result = RateLimitingHelper.IsRequestAllowed(unmatched, endpoints, configuration);
+            Assert.That(result.isAllowed, Is.True);
+            Assert.That(result.effectiveConfig, Is.Null);
+
             var (isAllowed1, _) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
             var (isAllowed2, _) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
             var (isAllowed3, effectiveConfig) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
@@ -399,7 +403,7 @@ namespace Aikido.Zen.Test.Helpers
         public void IsRequestAllowed_ShouldRespectMostExactMatch()
         {
             // Arrange
-            var context = new Context { Method = "GET", Route = "api/users" };
+            var context = new Context { Method = "GET", Route = "api/users", Path = "api/users" };
             context.User = new User("user123", "Test User");
             var configuration = new AgentConfiguration();
 
@@ -420,13 +424,13 @@ namespace Aikido.Zen.Test.Helpers
             };
 
             // Act & Assert
-            // First three requests should be allowed by both exact and wildcard
-            var (isAllowed1, _) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
+            var (isAllowed1, firstConfig) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
             var (isAllowed2, _) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
             var (isAllowed3, _) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
             var (isAllowed4, effectiveConfig) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
 
             Assert.That(isAllowed1, Is.True);
+            Assert.That(firstConfig, Is.SameAs(endpoints[0].RateLimiting));
             Assert.That(isAllowed2, Is.True);
             Assert.That(isAllowed3, Is.True);
             Assert.That(isAllowed4, Is.False);

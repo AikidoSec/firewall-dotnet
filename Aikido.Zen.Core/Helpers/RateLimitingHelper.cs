@@ -80,6 +80,13 @@ namespace Aikido.Zen.Core.Helpers
                 return (true, null);
             }
 
+            if (string.IsNullOrEmpty(context.RemoteAddress) &&
+                string.IsNullOrEmpty(context.User?.Id) &&
+                string.IsNullOrEmpty(context.RateLimitGroup))
+            {
+                return (true, null);
+            }
+
             if (endpoints == null || !endpoints.Any())
             {
                 return (true, null);
@@ -95,44 +102,34 @@ namespace Aikido.Zen.Core.Helpers
                 return (true, null);
             }
 
-            var rateLimitKeySuffix = GetRateLimitKeySuffix(context);
-            if (string.IsNullOrEmpty(rateLimitKeySuffix))
+            if (RouteHelper.HasExactMatch(context, rateLimitedEndpoints, out var exactMatch))
+            {
+                return (IsAllowed(exactMatch, GetRateLimitKeySuffix(context)), exactMatch.RateLimiting);
+            }
+
+            var wildcardMatches = RouteHelper.MatchEndpoints(context, rateLimitedEndpoints);
+            if (wildcardMatches.Count == 0)
             {
                 return (true, null);
             }
 
-            // Check exact match first if it exists
-            if (RouteHelper.HasExactMatch(context, rateLimitedEndpoints, out var exactMatch))
+            var rateLimitKeySuffix = GetRateLimitKeySuffix(context);
+            foreach (var endpoint in wildcardMatches)
             {
-                var config = exactMatch.RateLimiting;
-                var exactKey = $"{exactMatch.Method}|{exactMatch.Route}:{rateLimitKeySuffix}";
-                if (!IsAllowed(exactKey, config.WindowSizeInMS, config.MaxRequests))
+                if (!IsAllowed(endpoint, rateLimitKeySuffix))
                 {
-                    return (false, config);
-                }
-                return (true, config);
-            }
-
-            // Find the best matching endpoints
-            var matchingEndpoints = RouteHelper.MatchEndpoints(context, rateLimitedEndpoints);
-
-            // Then check the best matching endpoint
-            foreach (var endpoint in matchingEndpoints)
-            {
-
-                var config = endpoint.RateLimiting;
-                if (config != null && config.Enabled)
-                {
-                    var matchKey = $"{endpoint.Method}|{endpoint.Route}:{rateLimitKeySuffix}";
-                    if (!IsAllowed(matchKey, config.WindowSizeInMS, config.MaxRequests))
-                    {
-                        return (false, config);
-                    }
+                    return (false, endpoint.RateLimiting);
                 }
             }
 
-            // If we get here, all checks passed
             return (true, null);
+        }
+
+        private static bool IsAllowed(EndpointConfig endpoint, string keySuffix)
+        {
+            var key = $"{endpoint.Method}|{endpoint.Route}:{keySuffix}";
+            var config = endpoint.RateLimiting;
+            return IsAllowed(key, config.WindowSizeInMS, config.MaxRequests);
         }
 
         private static string GetRateLimitKeySuffix(Context context)
