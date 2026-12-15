@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Net.Sockets;
 using Aikido.Zen.Core.Models;
 using System.Runtime.CompilerServices;
 using System.Collections.Generic;
@@ -162,7 +163,9 @@ namespace Aikido.Zen.Core.Helpers
 
         private static string GetIpRateLimitBucket(string ip)
         {
-            if (ip.IndexOf(':') < 0 || !IPHelper.TryParseIp(ip, out var address))
+            if (ip.IndexOf(':') < 0 ||
+                !IPHelper.TryParseIp(ip, out var address) ||
+                address.AddressFamily != AddressFamily.InterNetworkV6)
             {
                 return ip;
             }
