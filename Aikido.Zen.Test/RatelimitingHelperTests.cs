@@ -333,6 +333,32 @@ namespace Aikido.Zen.Test.Helpers
                 "Request after second window should be allowed");
         }
 
+        [TestCase("GET", "/health")]
+        [TestCase("POST", "/api/users")]
+        public void IsRequestAllowed_ShouldIgnoreUnmatchedRequests(string method, string path)
+        {
+            var context = new Context { Method = method, Route = path, Path = path, RemoteAddress = "192.0.2.1" };
+            var endpoints = new[]
+            {
+                new EndpointConfig
+                {
+                    Method = "GET",
+                    Route = "/api/*",
+                    RateLimiting = new RateLimitingConfig { Enabled = true, MaxRequests = 1, WindowSizeInMS = 60_000 }
+                }
+            };
+            var configuration = new AgentConfiguration();
+
+            var (isAllowed, effectiveConfig) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
+            Assert.That(isAllowed, Is.True);
+            Assert.That(effectiveConfig, Is.Null);
+
+            context.Method = "GET";
+            context.Route = context.Path = "/api/users";
+            Assert.That(RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration).isAllowed, Is.True);
+            Assert.That(RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration).isAllowed, Is.False);
+        }
+
         [Test]
         public void IsRequestAllowed_ShouldRespectExactMatch()
         {
@@ -399,7 +425,7 @@ namespace Aikido.Zen.Test.Helpers
         public void IsRequestAllowed_ShouldRespectMostExactMatch()
         {
             // Arrange
-            var context = new Context { Method = "GET", Route = "api/users" };
+            var context = new Context { Method = "GET", Route = "api/users", Path = "api/users" };
             context.User = new User("user123", "Test User");
             var configuration = new AgentConfiguration();
 
@@ -420,13 +446,13 @@ namespace Aikido.Zen.Test.Helpers
             };
 
             // Act & Assert
-            // First three requests should be allowed by both exact and wildcard
-            var (isAllowed1, _) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
+            var (isAllowed1, firstConfig) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
             var (isAllowed2, _) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
             var (isAllowed3, _) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
             var (isAllowed4, effectiveConfig) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
 
             Assert.That(isAllowed1, Is.True);
+            Assert.That(firstConfig, Is.SameAs(endpoints[0].RateLimiting));
             Assert.That(isAllowed2, Is.True);
             Assert.That(isAllowed3, Is.True);
             Assert.That(isAllowed4, Is.False);
