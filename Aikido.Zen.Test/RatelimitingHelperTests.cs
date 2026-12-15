@@ -333,32 +333,6 @@ namespace Aikido.Zen.Test.Helpers
                 "Request after second window should be allowed");
         }
 
-        [TestCase("GET", "/health")]
-        [TestCase("POST", "/api/users")]
-        public void IsRequestAllowed_ShouldIgnoreUnmatchedRequests(string method, string path)
-        {
-            var context = new Context { Method = method, Route = path, Path = path, RemoteAddress = "192.0.2.1" };
-            var endpoints = new[]
-            {
-                new EndpointConfig
-                {
-                    Method = "GET",
-                    Route = "/api/*",
-                    RateLimiting = new RateLimitingConfig { Enabled = true, MaxRequests = 1, WindowSizeInMS = 60_000 }
-                }
-            };
-            var configuration = new AgentConfiguration();
-
-            var (isAllowed, effectiveConfig) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
-            Assert.That(isAllowed, Is.True);
-            Assert.That(effectiveConfig, Is.Null);
-
-            context.Method = "GET";
-            context.Route = context.Path = "/api/users";
-            Assert.That(RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration).isAllowed, Is.True);
-            Assert.That(RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration).isAllowed, Is.False);
-        }
-
         [Test]
         public void IsRequestAllowed_ShouldRespectExactMatch()
         {
@@ -390,8 +364,9 @@ namespace Aikido.Zen.Test.Helpers
             Assert.That(effectiveConfig.MaxRequests, Is.EqualTo(2));
         }
 
-        [Test]
-        public void IsRequestAllowed_ShouldRespectWildcardMatch()
+        [TestCase("GET", "health")]
+        [TestCase("POST", "api/users")]
+        public void IsRequestAllowed_ShouldOnlyCountWildcardMatches(string method, string path)
         {
             // Arrange
             var context = new Context { Method = "GET", Route = "api/users", Path = "api/users" };
@@ -408,8 +383,11 @@ namespace Aikido.Zen.Test.Helpers
                 }
             };
 
-            // Act & Assert
-            // First two requests should be allowed
+            var unmatched = new Context { Method = method, Route = path, Path = path, User = context.User };
+            var result = RateLimitingHelper.IsRequestAllowed(unmatched, endpoints, configuration);
+            Assert.That(result.isAllowed, Is.True);
+            Assert.That(result.effectiveConfig, Is.Null);
+
             var (isAllowed1, _) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
             var (isAllowed2, _) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);
             var (isAllowed3, effectiveConfig) = RateLimitingHelper.IsRequestAllowed(context, endpoints, configuration);

@@ -107,7 +107,7 @@ namespace Aikido.Zen.Core.Helpers
                 return (IsAllowed(exactMatch, GetRateLimitKeySuffix(context)), exactMatch.RateLimiting);
             }
 
-            var wildcardMatches = RouteHelper.MatchEndpoints(context, rateLimitedEndpoints, includeExactMatch: false);
+            var wildcardMatches = RouteHelper.MatchEndpoints(context, rateLimitedEndpoints);
             if (wildcardMatches.Count == 0)
             {
                 return (true, null);

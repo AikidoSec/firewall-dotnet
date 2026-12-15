@@ -323,9 +323,8 @@ namespace Aikido.Zen.Core.Helpers
         /// </summary>
         /// <param name="context">The context containing request information</param>
         /// <param name="endpoints">The list of endpoints to match against</param>
-        /// <param name="includeExactMatch">Skip the exact lookup when the caller has already ruled it out.</param>
         /// <returns>A list of matching endpoints, sorted by specificity</returns>
-        internal static List<EndpointConfig> MatchEndpoints(Context context, IEnumerable<EndpointConfig> endpoints, bool includeExactMatch = true)
+        internal static List<EndpointConfig> MatchEndpoints(Context context, IEnumerable<EndpointConfig> endpoints)
         {
             var matches = new List<EndpointConfig>();
 
@@ -334,7 +333,8 @@ namespace Aikido.Zen.Core.Helpers
                 return matches;
             }
 
-            if (includeExactMatch && HasExactMatch(context, endpoints, out var exactMatch))
+            // Check for exact match first
+            if (HasExactMatch(context, endpoints, out var exactMatch))
             {
                 matches.Add(exactMatch);
             }
