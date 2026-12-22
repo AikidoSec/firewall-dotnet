@@ -67,6 +67,8 @@ namespace Aikido.Zen.Core.Helpers
         /// </summary>
         internal static bool RealtimeConfigUpdatesEnabled => GetBoolFromString(Environment.GetEnvironmentVariable("AIKIDO_FEATURE_SSE"), acceptNumeric: true);
 
+        internal static bool AiNetworkCaptureEnabled => GetBoolFromString(Environment.GetEnvironmentVariable("AIKIDO_FEATURE_AI_NETWORK_CAPTURE"), acceptNumeric: true);
+
         /// <summary>
         /// Accepts "true", "yes", "y", and "on" case-insensitively and ignoring surrounding whitespace.
         /// Also accepts "1" when <paramref name="acceptNumeric"/> is enabled.

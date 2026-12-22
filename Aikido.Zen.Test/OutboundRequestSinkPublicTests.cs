@@ -747,6 +747,47 @@ namespace Aikido.Zen.Test
             });
         }
 
+        [TestCase(null, "/v1/responses", HttpCompletionOption.ResponseContentRead, 0)]
+        [TestCase("false", "/v1/responses", HttpCompletionOption.ResponseContentRead, 0)]
+        [TestCase("true", "/proxy/v1/responses?key=hidden", HttpCompletionOption.ResponseContentRead, 1)]
+        [TestCase("1", "/v1/responses", HttpCompletionOption.ResponseContentRead, 1)]
+        [TestCase("true", "/v1/responses", HttpCompletionOption.ResponseHeadersRead, 0)]
+        [TestCase("true", "/v1/chat/completions", HttpCompletionOption.ResponseContentRead, 0)]
+        [TestCase("true", "/foo?path=/v1/responses", HttpCompletionOption.ResponseContentRead, 0)]
+        public async Task HttpClient_CapturesBufferedAiResponsesOnlyWhenEnabled(string? flag, string path, HttpCompletionOption option, int calls)
+        {
+            const string feature = "AIKIDO_FEATURE_AI_NETWORK_CAPTURE";
+            var previous = Environment.GetEnvironmentVariable(feature);
+            Patcher.Unpatch();
+            try
+            {
+                Environment.SetEnvironmentVariable(feature, flag);
+                Patcher.PatchSinks(() => null!);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(feature, previous);
+            }
+
+            const string body = """{"model":"demo","usage":{"input_tokens":8,"output_tokens":4,"total_tokens":999}}""";
+            using var server = new KeepAliveServer(body);
+            using var client = new HttpClient(new SocketsHttpHandler { UseProxy = false });
+            var origin = $"http://127.0.0.1:{server.Port}";
+            using var request = new HttpRequestMessage(HttpMethod.Post, origin + path);
+            using var response = await client.SendAsync(request, option);
+            var results = _agent.ConstructHeartbeat().Ai.ToList();
+            Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo(body));
+            Assert.That(results.Count, Is.EqualTo(calls));
+            if (calls > 0)
+            {
+                var usage = results.Single();
+                Assert.That(usage.Provider, Is.EqualTo(origin));
+                Assert.That(usage.Calls, Is.EqualTo(1));
+                Assert.That(usage.Model, Is.EqualTo("demo"));
+                Assert.That(usage.Tokens.Total, Is.EqualTo(12));
+            }
+        }
+
         private static MethodInfo GetHttpClientSendAsyncMethod()
         {
             return typeof(HttpClient).GetMethod(
@@ -811,12 +852,12 @@ namespace Aikido.Zen.Test
             private readonly Task _task;
             private TcpClient? _client;
 
-            internal KeepAliveServer()
+            internal KeepAliveServer(string? json = null)
             {
                 _listener = new TcpListener(IPAddress.Loopback, 0);
                 _listener.Start();
                 Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
-                _task = Run();
+                _task = Run(json);
             }
 
             internal int Port { get; }
@@ -840,7 +881,7 @@ namespace Aikido.Zen.Test
                 _cancellation.Dispose();
             }
 
-            private async Task Run()
+            private async Task Run(string? json)
             {
                 try
                 {
@@ -856,12 +897,14 @@ namespace Aikido.Zen.Test
                         }
 
                         RequestCount++;
+                        var body = json ?? "OK";
                         var response = Encoding.ASCII.GetBytes(
                             "HTTP/1.1 200 OK\r\n" +
-                            "Content-Length: 2\r\n" +
+                            $"Content-Length: {body.Length}\r\n" +
+                            (json == null ? "" : "Content-Type: application/json\r\n") +
                             "Connection: keep-alive\r\n" +
                             "\r\n" +
-                            "OK");
+                            body);
                         await stream.WriteAsync(response, 0, response.Length, _cancellation.Token);
                     }
                 }
