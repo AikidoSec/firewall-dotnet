@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 
 namespace Aikido.Zen.Core.Models
 {
@@ -10,6 +9,7 @@ namespace Aikido.Zen.Core.Models
     /// </summary>
     public class AiStats
     {
+        private const int MaxDistinctEntries = 500;
         private readonly object _lock = new object();
         private ConcurrentDictionary<string, AiInfo> _aiProviders = new ConcurrentDictionary<string, AiInfo>();
 
@@ -59,7 +59,10 @@ namespace Aikido.Zen.Core.Models
         /// </summary>
         public void Reset()
         {
-            _aiProviders = new ConcurrentDictionary<string, AiInfo>();
+            lock (_lock)
+            {
+                _aiProviders = new ConcurrentDictionary<string, AiInfo>();
+            }
         }
 
         /// <summary>
@@ -75,11 +78,19 @@ namespace Aikido.Zen.Core.Models
             if (string.IsNullOrEmpty(provider)) return;
 
             var key = $"{provider}:{model}";
-            _aiProviders.AddOrUpdate(key,
-                // Add function - creates new AiInfo if key doesn't exist
-                _ => CreateNewAiInfo(provider, model, inputTokens, outputTokens, route),
-                // Update function - updates existing AiInfo
-                (_, existing) => UpdateExistingAiInfo(existing, inputTokens, outputTokens, route));
+            lock (_lock)
+            {
+                if (_aiProviders.TryGetValue(key, out var existing))
+                {
+                    existing.Calls++;
+                    existing.Tokens.Input += inputTokens;
+                    existing.Tokens.Output += outputTokens;
+                }
+                else if (_aiProviders.Count < MaxDistinctEntries)
+                {
+                    _aiProviders[key] = CreateNewAiInfo(provider, model, inputTokens, outputTokens, route);
+                }
+            }
         }
 
         /// <summary>
@@ -92,15 +103,7 @@ namespace Aikido.Zen.Core.Models
         /// <param name="outputTokens">Number of output tokens generated.</param>
         public void AddAiStats(string provider, string model, Route route, long inputTokens, long outputTokens)
         {
-            if (string.IsNullOrEmpty(provider)) return;
-
-            var routePath = route?.Path;
-            var key = $"{provider}:{model}";
-            _aiProviders.AddOrUpdate(key,
-                // Add function - creates new AiInfo if key doesn't exist
-                _ => CreateNewAiInfo(provider, model, inputTokens, outputTokens, routePath),
-                // Update function - updates existing AiInfo
-                (_, existing) => UpdateExistingAiInfo(existing, inputTokens, outputTokens, routePath));
+            OnAiCall(provider, model, inputTokens, outputTokens, route?.Path);
         }
 
         /// <summary>
@@ -138,31 +141,6 @@ namespace Aikido.Zen.Core.Models
             }
 
             return aiInfo;
-        }
-
-        /// <summary>
-        /// Updates an existing AiInfo instance.
-        /// </summary>
-        private AiInfo UpdateExistingAiInfo(AiInfo existing, long inputTokens, long outputTokens, string route)
-        {
-            lock (_lock)
-            {
-                // Update call count
-                existing.Calls++;
-
-                // Update token counts
-                existing.Tokens.Input += inputTokens;
-                existing.Tokens.Output += outputTokens;
-
-                // Update route information if provided
-                if (!string.IsNullOrEmpty(route))
-                {
-                    // Don't update route stats for now, since this is subject to change
-                    // UpdateRouteStats(existing, route, inputTokens, outputTokens);
-                }
-            }
-
-            return existing;
         }
 
         /// <summary>

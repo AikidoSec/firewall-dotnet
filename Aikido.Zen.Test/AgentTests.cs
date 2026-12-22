@@ -1236,6 +1236,26 @@ namespace Aikido.Zen.Test
         }
 
         [Test]
+        public void ConstructHeartbeat_LimitsAiUsageTo500ProviderModelPairsPerHeartbeat()
+        {
+            var stats = _agent.Context.AiStats;
+            for (var i = 0; i < 500; i++)
+                stats.OnAiCall("provider", $"model-{i}", 1, 2);
+
+            stats.AddAiStats("other", "model-0", null!, 1, 2);
+            stats.OnAiCall("provider", "model-0", 3, 4);
+
+            var entries = _agent.ConstructHeartbeat().Ai.ToList();
+            Assert.That(entries, Has.Count.EqualTo(500));
+            var existing = entries.Single(entry => entry.Model == "model-0");
+            Assert.That(existing.Calls, Is.EqualTo(2));
+            Assert.That(existing.Tokens.Total, Is.EqualTo(10));
+
+            stats.OnAiCall("other", "model-0");
+            Assert.That(_agent.ConstructHeartbeat().Ai.Single().Provider, Is.EqualTo("other"));
+        }
+
+        [Test]
         public void ConstructHeartbeat_WithOnlyContextMiddlewareInstalled_SetsMiddlewareInstalledToFalse()
         {
             // Act
