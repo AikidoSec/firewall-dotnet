@@ -5,41 +5,27 @@ using Aikido.Zen.Core.Api;
 
 namespace Aikido.Zen.Core.Sidequest
 {
-    internal sealed class SidequestSettings
-    {
-        public int ResponseTimeoutMs { get; }
-        public int MaxBodySizeBytes { get; }
-        public int MaxInflightRequests { get; }
-
-        internal SidequestSettings(SidequestConfigResponse config)
-        {
-            ResponseTimeoutMs = config.ResponseTimeoutMs;
-            MaxBodySizeBytes = config.MaxBodySizeBytes;
-            MaxInflightRequests = config.MaxInflightRequests;
-        }
-    }
-
     internal sealed class SidequestState
     {
         private readonly object _lock = new object();
         private long _updatedAt;
         private HashSet<IPAddress> _ips = new HashSet<IPAddress>();
-        private SidequestSettings _settings;
+        private volatile bool _enabled;
 
-        internal SidequestSettings GetSettingsForIp(string ip)
+        internal bool IsEnabled => _enabled;
+
+        internal bool ShouldBlock(string ip)
         {
             lock (_lock)
             {
-                return _settings != null && _ips.Count > 0 &&
-                    TryParseAddress(ip, out var address) && _ips.Contains(address)
-                    ? _settings : null;
+                return IsEnabled && _ips.Count > 0 &&
+                    TryParseAddress(ip, out var address) && _ips.Contains(address);
             }
         }
 
         internal void ApplyConfig(SidequestConfigResponse config)
         {
             if (config == null || !config.Enabled.HasValue || config.UpdatedAt <= 0 ||
-                config.ResponseTimeoutMs <= 0 || config.MaxBodySizeBytes <= 0 || config.MaxInflightRequests <= 0 ||
                 !TryParseAddresses(config.SidequestIPs, out var ips))
             {
                 return;
@@ -50,7 +36,7 @@ namespace Aikido.Zen.Core.Sidequest
                 if (config.UpdatedAt > _updatedAt)
                 {
                     _ips = ips;
-                    _settings = config.Enabled.Value ? new SidequestSettings(config) : null;
+                    _enabled = config.Enabled.Value;
                     _updatedAt = config.UpdatedAt;
                 }
             }

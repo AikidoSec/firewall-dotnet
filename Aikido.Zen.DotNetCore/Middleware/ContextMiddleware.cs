@@ -64,10 +64,7 @@ namespace Aikido.Zen.DotNetCore.Middleware
                 {
                     // Capture the final user once, including users set after the Zen middleware.
                     Agent.Instance.CaptureUser(context.User, context.RemoteAddress);
-                    if (!context.ServedSidequest)
-                    {
-                        HandleCompletedRequest(context, httpContext.Response.StatusCode);
-                    }
+                    HandleCompletedRequest(context, httpContext.Response.StatusCode);
                 }
             }
         }

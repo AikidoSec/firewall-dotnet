@@ -21,11 +21,7 @@ namespace Aikido.Zen.Test
                         case 1:
                             throw new HttpRequestException();
                         case 2:
-                            return new SidequestConfigResponse
-                            {
-                                Enabled = true, UpdatedAt = 123, SidequestIPs = new[] { "192.0.2.1" },
-                                ResponseTimeoutMs = 10, MaxBodySizeBytes = 100, MaxInflightRequests = 1
-                            };
+                            return new SidequestConfigResponse { SidequestIPs = Array.Empty<string>(), Enabled = true, UpdatedAt = 123 };
                         default:
                             fetching.SetResult();
                             await Task.Delay(Timeout.Infinite, cancellation);
@@ -33,18 +29,13 @@ namespace Aikido.Zen.Test
                     }
                 });
 
-            var sidequest = new SidequestService(api.Object, stop.Token, pollInterval: TimeSpan.FromMilliseconds(20));
+            var state = new SidequestState();
+            var sidequest = new SidequestService(api.Object, state, stop.Token, pollInterval: TimeSpan.FromMilliseconds(20));
             sidequest.Start("token");
             try
             {
                 await fetching.Task.WaitAsync(TimeSpan.FromSeconds(5));
-                Assert.That(sidequest.GetSettingsForIp("192.0.2.1"), Is.Not.Null);
-                sidequest.ApplyIpChanges(new SidequestIpChanges
-                {
-                    UpdatedAt = 124, Added = new[] { "192.0.2.2" }, Removed = new[] { "192.0.2.1" }
-                });
-                Assert.That(sidequest.GetSettingsForIp("192.0.2.1"), Is.Null);
-                Assert.That(sidequest.GetSettingsForIp("192.0.2.2").ResponseTimeoutMs, Is.EqualTo(10));
+                Assert.That(state.IsEnabled, Is.True);
             }
             finally
             {
@@ -52,6 +43,36 @@ namespace Aikido.Zen.Test
                 await sidequest.Completion.WaitAsync(TimeSpan.FromSeconds(5));
             }
             Assert.That(calls, Is.EqualTo(3));
+        }
+
+        [TestCase(1, false, true)]
+        [TestCase(2, false, true)]
+        [TestCase(3, null, true)]
+        [TestCase(3, false, false)]
+        public async Task OnlyNewerValidSnapshotsChangeTheEnabledFlag(long revision, bool? enabled, bool expected)
+        {
+            using var stop = new CancellationTokenSource();
+            var processed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var api = new Mock<IRuntimeAPIClient>();
+            api.SetupSequence(x => x.GetSidequestConfig("token", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new SidequestConfigResponse { SidequestIPs = Array.Empty<string>(), UpdatedAt = 2, Enabled = true })
+                .ReturnsAsync(new SidequestConfigResponse { SidequestIPs = Array.Empty<string>(), UpdatedAt = revision, Enabled = enabled })
+                .Returns(() => { processed.TrySetResult(); return Task.FromResult<SidequestConfigResponse>(null!); });
+
+            var state = new SidequestState();
+            var sidequest = new SidequestService(api.Object, state, stop.Token, pollInterval: TimeSpan.FromMilliseconds(20));
+            Assert.That(state.IsEnabled, Is.False);
+            sidequest.Start("token");
+            try
+            {
+                await processed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.That(state.IsEnabled, Is.EqualTo(expected));
+            }
+            finally
+            {
+                stop.Cancel();
+                await sidequest.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+            }
         }
 
         [Test]
@@ -66,7 +87,7 @@ namespace Aikido.Zen.Test
                 .Returns(() => { started.SetResult(); return first.Task; })
                 .Returns(() => { second.SetResult(); return Task.FromResult<SidequestConfigResponse>(null!); });
 
-            var sidequest = new SidequestService(api.Object, stop.Token, eventThrottle: TimeSpan.Zero);
+            var sidequest = new SidequestService(api.Object, new SidequestState(), stop.Token, eventThrottle: TimeSpan.Zero);
             sidequest.Start("token");
             try
             {
@@ -90,7 +111,7 @@ namespace Aikido.Zen.Test
         {
             using var stop = new CancellationTokenSource();
             var api = new Mock<IRuntimeAPIClient>(MockBehavior.Strict);
-            var sidequest = new SidequestService(api.Object, stop.Token);
+            var sidequest = new SidequestService(api.Object, new SidequestState(), stop.Token);
             stop.Cancel();
 
             sidequest.Start("token");

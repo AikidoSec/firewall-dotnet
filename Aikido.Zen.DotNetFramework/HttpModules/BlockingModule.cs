@@ -1,5 +1,4 @@
 using System;
-using System.Threading.Tasks;
 using System.Web;
 using Aikido.Zen.Core;
 using Aikido.Zen.Core.Helpers;
@@ -21,17 +20,16 @@ namespace Aikido.Zen.DotNetFramework.HttpModules
         public void Init(HttpApplication context)
         {
             LogHelper.DebugLog(Agent.Logger, "BlockingModule initialized");
-            var helper = new EventHandlerTaskAsyncHelper(Context_PostAuthorizeRequestAsync);
-            context.AddOnPostAuthorizeRequestAsync(helper.BeginEventHandler, helper.EndEventHandler);
+            context.PostAuthorizeRequest += Context_PostAuthorizeRequest;
         }
 
-        private Task Context_PostAuthorizeRequestAsync(object sender, EventArgs e)
+        private void Context_PostAuthorizeRequest(object sender, EventArgs e)
         {
             var application = (HttpApplication)sender;
-            return HandleBlockingAsync(application.Context, application.CompleteRequest);
+            HandleBlocking(application.Context, application.CompleteRequest);
         }
 
-        internal static async Task HandleBlockingAsync(HttpContext httpContext, Action completeRequest)
+        internal static void HandleBlocking(HttpContext httpContext, Action completeRequest)
         {
             var aikidoContext = Zen.GetContext();
             try
@@ -73,43 +71,11 @@ namespace Aikido.Zen.DotNetFramework.HttpModules
                         $"You are rate limited by Aikido firewall. (Your IP: {HttpUtility.HtmlEncode(aikidoContext.RemoteAddress)})",
                         completeRequest,
                         effectiveConfig != null ? GetRetryAfterHeaderValue(effectiveConfig) : null);
-                    return;
                 }
-
-                await TryServeSidequestAsync(httpContext, aikidoContext, agent, completeRequest);
             }
-            catch (Exception ex) when (aikidoContext?.ServedSidequest != true)
+            catch (Exception ex)
             {
                 LogHelper.ErrorLog(Agent.Logger, $"Error blocking request: {ex.Message}");
-            }
-        }
-
-        private static async Task TryServeSidequestAsync(HttpContext http, Context context, Agent agent, Action completeRequest)
-        {
-            var settings = agent.GetSidequestSettingsForRequest(context);
-            var response = http.Response;
-            if (settings == null || response.HeadersWritten) return;
-
-            var request = http.Request;
-            var rawTarget = request.ServerVariables["UNENCODED_URL"] ?? request.RawUrl;
-            var decoy = await agent.Sidequest.GetDecoyAsync(context, settings, rawTarget, request.Headers["Content-Type"], request.TimedOutToken);
-            if (decoy == null || response.HeadersWritten) return;
-
-            context.ServedSidequest = true;
-            completeRequest();
-            response.Clear();
-            response.ClearHeaders();
-            response.TrySkipIisCustomErrors = true;
-            response.SuppressFormsAuthenticationRedirect = true;
-            response.StatusCode = decoy.Status;
-            foreach (var header in decoy.HeadersToForward)
-            {
-                response.AppendHeader(header.Key, header.Value);
-            }
-            response.AppendHeader("Cache-Control", "no-store");
-            if (decoy.Body.Length > 0)
-            {
-                response.BinaryWrite(decoy.Body);
             }
         }
 

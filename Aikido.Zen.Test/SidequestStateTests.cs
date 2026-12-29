@@ -18,8 +18,7 @@ namespace Aikido.Zen.Test
 
         private static SidequestConfigResponse Config(long timestamp, params string[] ips) => new()
         {
-            UpdatedAt = timestamp, Enabled = true, SidequestIPs = ips,
-            ResponseTimeoutMs = 50, MaxBodySizeBytes = 512, MaxInflightRequests = 4
+            UpdatedAt = timestamp, Enabled = true, SidequestIPs = ips
         };
 
         [Test]
@@ -31,7 +30,7 @@ namespace Aikido.Zen.Test
             };
             _state.ApplyIpChanges(changes);
             _state.ApplyConfig(Config(SnapshotTime, IPv4));
-            Assert.That(_state.GetSettingsForIp("::ffff:192.0.2.1"), Is.Not.Null);
+            Assert.That(_state.ShouldBlock("::ffff:192.0.2.1"), Is.True);
 
             _state.ApplyIpChanges(changes);
             _state.ApplyConfig(Config(SnapshotTime + 1, IPv4));
@@ -40,30 +39,25 @@ namespace Aikido.Zen.Test
             {
                 UpdatedAt = changes.UpdatedAt, Added = new[] { IPv4 }, Removed = new[] { IPv6 }
             });
-            Assert.That(_state.GetSettingsForIp(IPv4), Is.Null);
-            Assert.That(_state.GetSettingsForIp("2001:0DB8:0:0:0:0:0:1"), Is.Not.Null);
+            Assert.That(_state.ShouldBlock(IPv4), Is.False);
+            Assert.That(_state.ShouldBlock("2001:0DB8:0:0:0:0:0:1"), Is.True);
 
             _state.ApplyConfig(Config(SnapshotTime + 3, IPv4));
-            Assert.That(_state.GetSettingsForIp(IPv4), Is.Not.Null);
-            Assert.That(_state.GetSettingsForIp(IPv6), Is.Null);
+            Assert.That(_state.ShouldBlock(IPv4), Is.True);
+            Assert.That(_state.ShouldBlock(IPv6), Is.False);
         }
 
         [Test]
-        public void ConfiguredLimitsAreAppliedAndDisablingTakesEffectImmediately()
+        public void DisablingSidequestStopsBlockingListedIPs()
         {
             var config = Config(SnapshotTime, IPv4);
-            config.ResponseTimeoutMs = 2000;
-            config.MaxBodySizeBytes = 64 * 1024;
             _state.ApplyConfig(config);
-            var settings = _state.GetSettingsForIp(IPv4);
-            Assert.That(settings.ResponseTimeoutMs, Is.EqualTo(2000));
-            Assert.That(settings.MaxBodySizeBytes, Is.EqualTo(64 * 1024));
-            Assert.That(settings.MaxInflightRequests, Is.EqualTo(4));
+            Assert.That(_state.ShouldBlock(IPv4), Is.True);
 
             config.UpdatedAt++;
             config.Enabled = false;
             _state.ApplyConfig(config);
-            Assert.That(_state.GetSettingsForIp(IPv4), Is.Null);
+            Assert.That(_state.ShouldBlock(IPv4), Is.False);
         }
 
         [TestCase("192.0.2.0/24")]
@@ -79,11 +73,11 @@ namespace Aikido.Zen.Test
             {
                 UpdatedAt = SnapshotTime + 2, Added = new[] { IPv6, invalid! }, Removed = new[] { IPv4 }
             });
-            Assert.That(_state.GetSettingsForIp(IPv4), Is.Not.Null);
-            Assert.That(_state.GetSettingsForIp(IPv6), Is.Null);
+            Assert.That(_state.ShouldBlock(IPv4), Is.True);
+            Assert.That(_state.ShouldBlock(IPv6), Is.False);
 
             _state.ApplyConfig(Config(SnapshotTime + 1, IPv6));
-            Assert.That(_state.GetSettingsForIp(IPv6), Is.Not.Null);
+            Assert.That(_state.ShouldBlock(IPv6), Is.True);
         }
 
         [Test]
@@ -94,16 +88,16 @@ namespace Aikido.Zen.Test
             invalid.Enabled = null;
             _state.ApplyConfig(invalid);
             invalid.Enabled = true;
-            invalid.MaxInflightRequests = 0;
+            invalid.SidequestIPs = null!;
             _state.ApplyConfig(invalid);
             _state.ApplyIpChanges(new SidequestIpChanges
             {
                 UpdatedAt = invalid.UpdatedAt, Added = new[] { IPv4 }, Removed = new[] { "::ffff:" + IPv4 }
             });
-            Assert.That(_state.GetSettingsForIp(IPv4), Is.Not.Null);
-            Assert.That(_state.GetSettingsForIp(IPv6), Is.Null);
+            Assert.That(_state.ShouldBlock(IPv4), Is.True);
+            Assert.That(_state.ShouldBlock(IPv6), Is.False);
             _state.ApplyConfig(Config(invalid.UpdatedAt, IPv6));
-            Assert.That(_state.GetSettingsForIp(IPv6), Is.Not.Null);
+            Assert.That(_state.ShouldBlock(IPv6), Is.True);
         }
     }
 }
