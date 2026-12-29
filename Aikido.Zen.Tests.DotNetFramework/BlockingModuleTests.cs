@@ -1,8 +1,8 @@
 using System;
 using System.IO;
-using System.Threading.Tasks;
 using System.Web;
 using Aikido.Zen.Core;
+using Aikido.Zen.Core.Api;
 using Aikido.Zen.Core.Models;
 using Aikido.Zen.DotNetFramework;
 using Aikido.Zen.DotNetFramework.HttpModules;
@@ -61,7 +61,7 @@ namespace Aikido.Zen.Tests.DotNetFramework
         }
 
         [Test]
-        public async Task HandleBlocking_BlocksRequest_WhenContextUserIsBlocked()
+        public void HandleBlocking_BlocksRequest_WhenContextUserIsBlocked()
         {
             Agent.Instance.ClearContext();
             Agent.Instance.Context.Config.UpdateBlockedUsers(new[] { "blocked-user" });
@@ -86,7 +86,7 @@ namespace Aikido.Zen.Tests.DotNetFramework
                 FrameworkZen.SetCurrentContext(aikidoContext);
                 var completed = false;
 
-                await BlockingModule.HandleBlockingAsync(httpContext, () => completed = true);
+                BlockingModule.HandleBlocking(httpContext, () => completed = true);
 
                 Assert.Multiple(() =>
                 {
@@ -102,6 +102,38 @@ namespace Aikido.Zen.Tests.DotNetFramework
                 HttpContext.Current = null;
                 Agent.Instance.ClearContext();
                 Agent.Instance.Context.Config.UpdateBlockedUsers(System.Array.Empty<string>());
+            }
+        }
+
+        [Test]
+        public void HandleBlocking_BlocksSidequestIPWithSuspiciousActivityMessage()
+        {
+            const string ip = "203.0.113.7";
+            var output = new StringWriter();
+            var httpContext = new HttpContext(
+                new HttpRequest(string.Empty, "http://test.local/orders", string.Empty),
+                new HttpResponse(output));
+            var state = Agent.Instance.Context.Sidequest;
+            state.ApplyConfig(new SidequestConfigResponse { UpdatedAt = 1, Enabled = true, SidequestIPs = new[] { ip } });
+            var originalContext = HttpContext.Current;
+            try
+            {
+                HttpContext.Current = httpContext;
+                FrameworkZen.SetCurrentContext(new Context { Method = "GET", Route = "/orders", RemoteAddress = ip });
+                var completed = false;
+
+                BlockingModule.HandleBlocking(httpContext, () => completed = true);
+
+                Assert.That(completed, Is.True);
+                Assert.That(httpContext.Response.StatusCode, Is.EqualTo(403));
+                Assert.That(httpContext.Response.ContentType, Is.EqualTo("text/plain"));
+                Assert.That(output.ToString(), Is.EqualTo($"Your IP address is blocked due to suspicious activity. (Your IP: {ip})"));
+            }
+            finally
+            {
+                FrameworkZen.ClearCurrentContext();
+                HttpContext.Current = originalContext;
+                state.ApplyConfig(new SidequestConfigResponse { UpdatedAt = 2, Enabled = false, SidequestIPs = Array.Empty<string>() });
             }
         }
 

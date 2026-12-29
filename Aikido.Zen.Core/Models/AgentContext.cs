@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using Aikido.Zen.Core.Helpers;
 using Aikido.Zen.Core.Helpers.OpenAPI;
+using Aikido.Zen.Core.Sidequest;
 
 namespace Aikido.Zen.Core.Models
 {
@@ -13,6 +14,7 @@ namespace Aikido.Zen.Core.Models
         private const int MaxHostnames = 2000;
         private const int MaxUsers = 2000;
         private const int MaxRoutes = 5000;
+        private const string SidequestReason = "suspicious activity";
 
         private readonly AgentStats _stats = new AgentStats();
         private readonly AiStats _aiStats = new AiStats();
@@ -22,6 +24,7 @@ namespace Aikido.Zen.Core.Models
         private readonly ConcurrentLFUDictionary<string, Route> _routes = new ConcurrentLFUDictionary<string, Route>(MaxRoutes);
         private readonly ConcurrentDictionary<string, Package> _packages = new ConcurrentDictionary<string, Package>();
 
+        internal SidequestState Sidequest { get; } = new SidequestState();
         internal TrustProxyConfig TrustProxyConfig { get; } = TrustProxyConfig.Parse(EnvironmentHelper.TrustProxy);
 
         public bool ContextMiddlewareInstalled { get; set; } = false;
@@ -247,6 +250,12 @@ namespace Aikido.Zen.Core.Models
                 return true;
             }
 
+            if (Sidequest.ShouldBlock(context.RemoteAddress))
+            {
+                reason = SidequestReason;
+                return true;
+            }
+
             var isUserAgentBlocked = _config.IsUserAgentBlocked(context.UserAgent);
             var isMonitoredUserAgent = _config.IsMonitoredUserAgent(context.UserAgent);
             if (isUserAgentBlocked || isMonitoredUserAgent)
@@ -261,6 +270,13 @@ namespace Aikido.Zen.Core.Models
                 return true;
             }
             return false;
+        }
+
+        internal static (string Body, string ContentType) GetBlockResponse(string reason, string remoteAddress)
+        {
+            return reason == SidequestReason
+                ? ($"Your IP address is blocked due to {reason}. (Your IP: {remoteAddress})", "text/plain")
+                : ($"Your request is blocked: {reason}", null);
         }
 
         public IEnumerable<Host> Hostnames => _hostnames.GetValues();

@@ -1,5 +1,6 @@
 using System.Net;
 using Aikido.Zen.Core;
+using Aikido.Zen.Core.Api;
 using Aikido.Zen.Core.Helpers;
 using Aikido.Zen.Core.Models;
 using Aikido.Zen.DotNetCore.Middleware;
@@ -155,6 +156,30 @@ namespace Aikido.Zen.Tests.DotNetCore
                 RateLimitingHelper.ResetCache(10000, 120 * 60 * 1000);
                 Agent.Instance.ClearContext();
                 Agent.Instance.Context.Config.Clear();
+            }
+        }
+
+        [Test]
+        public async Task InvokeAsync_BlocksSidequestIPWithSuspiciousActivityMessage()
+        {
+            const string ip = "203.0.113.7";
+            var httpContext = CreateHttpContext("/orders", ip);
+            using var body = new MemoryStream();
+            httpContext.Response.Body = body;
+            var state = Agent.Instance.Context.Sidequest;
+            state.ApplyConfig(new SidequestConfigResponse { UpdatedAt = 1, Enabled = true, SidequestIPs = [ip] });
+            try
+            {
+                await new BlockingMiddleware().InvokeAsync(httpContext, _ => throw new AssertionException("Request reached the app"));
+
+                Assert.That(httpContext.Response.StatusCode, Is.EqualTo(403));
+                Assert.That(httpContext.Response.ContentType, Is.EqualTo("text/plain"));
+                Assert.That(System.Text.Encoding.UTF8.GetString(body.ToArray()),
+                    Is.EqualTo($"Your IP address is blocked due to suspicious activity. (Your IP: {ip})"));
+            }
+            finally
+            {
+                state.ApplyConfig(new SidequestConfigResponse { UpdatedAt = 2, Enabled = false, SidequestIPs = [] });
             }
         }
 

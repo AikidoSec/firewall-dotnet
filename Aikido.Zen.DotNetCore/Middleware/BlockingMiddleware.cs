@@ -27,13 +27,18 @@ namespace Aikido.Zen.DotNetCore.Middleware
                 LogHelper.DebugLog(Agent.Logger, "Checking if request should be blocked");
                 var agentContext = agent.Context;
 
-                // block the request if the user is blocked
                 if (agentContext.IsBlocked(aikidoContext, out var reason))
                 {
                     agentContext.AddAbortedRequest();
+                    var response = AgentContext.GetBlockResponse(reason, aikidoContext.RemoteAddress);
+                    if (response.ContentType != null)
+                    {
+                        context.Response.ContentType = response.ContentType;
+                    }
+
                     context.Response.StatusCode = 403;
                     LogHelper.DebugLog(Agent.Logger, $"Request blocked: {HttpUtility.HtmlEncode(reason)}");
-                    await context.Response.WriteAsync($"Your request is blocked: {HttpUtility.HtmlEncode(reason)}");
+                    await context.Response.WriteAsync(HttpUtility.HtmlEncode(response.Body));
                     return;
                 }
 
@@ -56,18 +61,13 @@ namespace Aikido.Zen.DotNetCore.Middleware
                     await context.Response.WriteAsync($"You are rate limited by Aikido firewall. (Your IP: {remoteAddress})");
                     return;
                 }
-
-                await context.TryServeSidequestAsync(aikidoContext, agent);
             }
-            catch (Exception ex) when (!aikidoContext.ServedSidequest)
+            catch (Exception ex)
             {
                 LogHelper.ErrorLog(Agent.Logger, $"Error blocking request: {ex.Message}");
             }
 
-            if (!aikidoContext.ServedSidequest)
-            {
-                await next(context);
-            }
+            await next(context);
         }
 
         internal static string GetRetryAfterHeaderValue(RateLimitingConfig config)
