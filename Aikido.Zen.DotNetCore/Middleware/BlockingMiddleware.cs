@@ -27,13 +27,13 @@ namespace Aikido.Zen.DotNetCore.Middleware
                 LogHelper.DebugLog(Agent.Logger, "Checking if request should be blocked");
                 var agentContext = agent.Context;
 
-                if (agentContext.IsBlocked(aikidoContext, out var reason, out var customMessage))
+                // block the request if the user is blocked
+                if (agentContext.IsBlocked(aikidoContext, out var reason))
                 {
                     agentContext.AddAbortedRequest();
-                    context.Response.ContentType = "text/plain";
                     context.Response.StatusCode = 403;
                     LogHelper.DebugLog(Agent.Logger, $"Request blocked: {HttpUtility.HtmlEncode(reason)}");
-                    await context.Response.WriteAsync(HttpUtility.HtmlEncode(customMessage ?? $"Your request is blocked: {reason}"));
+                    await context.Response.WriteAsync($"Your request is blocked: {HttpUtility.HtmlEncode(reason)}");
                     return;
                 }
 

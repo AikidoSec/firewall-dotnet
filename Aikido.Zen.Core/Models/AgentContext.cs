@@ -216,12 +216,9 @@ namespace Aikido.Zen.Core.Models
         /// <param name="context">The context of the request.</param>
         /// <param name="reason">The reason for blocking the request.</param>
         /// <returns>True if the request should be blocked, false otherwise.</returns>
-        public bool IsBlocked(Context context, out string reason) => IsBlocked(context, out reason, out _);
-
-        internal bool IsBlocked(Context context, out string reason, out string customMessage)
+        public bool IsBlocked(Context context, out string reason)
         {
             reason = null;
-            customMessage = null;
             // Check if user exists and is blocked
             if (context.User != null && _config.IsUserBlocked(context.User.Id))
             {
@@ -255,7 +252,6 @@ namespace Aikido.Zen.Core.Models
             if (Sidequest.ShouldBlock(context.RemoteAddress))
             {
                 reason = "suspicious activity";
-                customMessage = $"Your IP address is blocked due to {reason}. (Your IP: {context.RemoteAddress})";
                 return true;
             }
 

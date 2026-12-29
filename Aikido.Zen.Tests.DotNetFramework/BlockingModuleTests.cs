@@ -126,8 +126,7 @@ namespace Aikido.Zen.Tests.DotNetFramework
 
                 Assert.That(completed, Is.True);
                 Assert.That(httpContext.Response.StatusCode, Is.EqualTo(403));
-                Assert.That(httpContext.Response.ContentType, Is.EqualTo("text/plain"));
-                Assert.That(output.ToString(), Is.EqualTo($"Your IP address is blocked due to suspicious activity. (Your IP: {ip})"));
+                Assert.That(output.ToString(), Is.EqualTo("Your request is blocked: suspicious activity"));
             }
             finally
             {

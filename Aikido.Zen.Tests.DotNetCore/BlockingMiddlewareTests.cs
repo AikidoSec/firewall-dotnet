@@ -173,9 +173,8 @@ namespace Aikido.Zen.Tests.DotNetCore
                 await new BlockingMiddleware().InvokeAsync(httpContext, _ => throw new AssertionException("Request reached the app"));
 
                 Assert.That(httpContext.Response.StatusCode, Is.EqualTo(403));
-                Assert.That(httpContext.Response.ContentType, Is.EqualTo("text/plain"));
                 Assert.That(System.Text.Encoding.UTF8.GetString(body.ToArray()),
-                    Is.EqualTo($"Your IP address is blocked due to suspicious activity. (Your IP: {ip})"));
+                    Is.EqualTo("Your request is blocked: suspicious activity"));
             }
             finally
             {
