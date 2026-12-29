@@ -14,7 +14,6 @@ namespace Aikido.Zen.Core.Models
         private const int MaxHostnames = 2000;
         private const int MaxUsers = 2000;
         private const int MaxRoutes = 5000;
-        private const string SidequestReason = "suspicious activity";
 
         private readonly AgentStats _stats = new AgentStats();
         private readonly AiStats _aiStats = new AiStats();
@@ -217,9 +216,12 @@ namespace Aikido.Zen.Core.Models
         /// <param name="context">The context of the request.</param>
         /// <param name="reason">The reason for blocking the request.</param>
         /// <returns>True if the request should be blocked, false otherwise.</returns>
-        public bool IsBlocked(Context context, out string reason)
+        public bool IsBlocked(Context context, out string reason) => IsBlocked(context, out reason, out _);
+
+        internal bool IsBlocked(Context context, out string reason, out string customMessage)
         {
             reason = null;
+            customMessage = null;
             // Check if user exists and is blocked
             if (context.User != null && _config.IsUserBlocked(context.User.Id))
             {
@@ -252,7 +254,8 @@ namespace Aikido.Zen.Core.Models
 
             if (Sidequest.ShouldBlock(context.RemoteAddress))
             {
-                reason = SidequestReason;
+                reason = "suspicious activity";
+                customMessage = $"Your IP address is blocked due to {reason}. (Your IP: {context.RemoteAddress})";
                 return true;
             }
 
@@ -270,13 +273,6 @@ namespace Aikido.Zen.Core.Models
                 return true;
             }
             return false;
-        }
-
-        internal static string GetBlockMessage(string reason, string remoteAddress)
-        {
-            return reason == SidequestReason
-                ? $"Your IP address is blocked due to {reason}. (Your IP: {remoteAddress})"
-                : $"Your request is blocked: {reason}";
         }
 
         public IEnumerable<Host> Hostnames => _hostnames.GetValues();

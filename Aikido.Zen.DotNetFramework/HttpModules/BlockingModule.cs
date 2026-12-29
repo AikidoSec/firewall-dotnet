@@ -46,7 +46,7 @@ namespace Aikido.Zen.DotNetFramework.HttpModules
                     return;
                 }
 
-                if (agentContext.IsBlocked(aikidoContext, out var reason))
+                if (agentContext.IsBlocked(aikidoContext, out var reason, out var customMessage))
                 {
                     agentContext.AddAbortedRequest();
                     httpContext.Response.ContentType = "text/plain";
@@ -54,7 +54,7 @@ namespace Aikido.Zen.DotNetFramework.HttpModules
                     CompleteRequestWithResponse(
                         httpContext,
                         403,
-                        HttpUtility.HtmlEncode(AgentContext.GetBlockMessage(reason, aikidoContext.RemoteAddress)),
+                        HttpUtility.HtmlEncode(customMessage ?? $"Your request is blocked: {reason}"),
                         completeRequest);
                     return;
                 }
