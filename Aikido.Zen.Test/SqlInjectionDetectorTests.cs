@@ -10,6 +10,24 @@ namespace Aikido.Zen.Test
         private const string InvalidSqlQuery = "SELECT * FROM users WHERE name = 'abc' OR 1=1 /*";
         private const string InvalidSqlUserInput = "abc' OR 1=1 /*";
 
+        [TestCase("SELECT title FROM books LIMIT 27;   ", "27;", SQLDialect.MySQL)]
+        [TestCase("SELECT [Title] FROM [Books] WHERE [Rating] >= @p68;\r\n", "8;", SQLDialect.MicrosoftSQL)]
+        public void DetectSQLInjection_WhenNumericInputMatchesFinalSemicolon_ReturnsNotDetected(string query, string userInput, SQLDialect dialect)
+        {
+            var result = SQLInjectionDetector.DetectSQLInjection(query, userInput, dialect);
+
+            Assert.That(result, Is.EqualTo(SQLInjectionDetectionResult.NotDetected));
+        }
+
+        [TestCase("DELETE FROM jobs WHERE retries = 43; AND completed = 0", "43;", SQLDialect.Generic)]
+        [TestCase("SELECT title FROM books LIMIT 27; DELETE FROM books;", "27; DELETE FROM books;", SQLDialect.MySQL)]
+        public void DetectSQLInjection_WhenInputTerminatesStatementBeforeRemainingSql_ReturnsDetected(string query, string userInput, SQLDialect dialect)
+        {
+            var result = SQLInjectionDetector.DetectSQLInjection(query, userInput, dialect);
+
+            Assert.That(result, Is.EqualTo(SQLInjectionDetectionResult.Detected));
+        }
+
         [TestCaseSource(nameof(GetTestData))]
         public void IsSQLInjection_ShouldDetectInjection(string command, SQLDialect dialect, string userInput, string description, bool expectedResult)
         {
