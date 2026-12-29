@@ -1242,7 +1242,7 @@ namespace Aikido.Zen.Test
             for (var i = 0; i < 500; i++)
                 stats.OnAiCall("provider", $"model-{i}", 1, 2);
 
-            stats.AddAiStats("other", "model-0", null!, 1, 2);
+            stats.OnAiCall("other", "model-0", 1, 2);
             stats.OnAiCall("provider", "model-0", 3, 4);
 
             var entries = _agent.ConstructHeartbeat().Ai.ToList();

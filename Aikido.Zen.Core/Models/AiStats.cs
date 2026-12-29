@@ -94,19 +94,6 @@ namespace Aikido.Zen.Core.Models
         }
 
         /// <summary>
-        /// Adds or updates AI statistics for a specific provider, model, and route.
-        /// </summary>
-        /// <param name="provider">The AI provider name.</param>
-        /// <param name="model">The AI model name.</param>
-        /// <param name="route">The route object containing request information.</param>
-        /// <param name="inputTokens">Number of input tokens used.</param>
-        /// <param name="outputTokens">Number of output tokens generated.</param>
-        public void AddAiStats(string provider, string model, Route route, long inputTokens, long outputTokens)
-        {
-            OnAiCall(provider, model, inputTokens, outputTokens, route?.Path);
-        }
-
-        /// <summary>
         /// Creates a new AiInfo instance.
         /// </summary>
         private AiInfo CreateNewAiInfo(string provider, string model, long inputTokens, long outputTokens, string route)

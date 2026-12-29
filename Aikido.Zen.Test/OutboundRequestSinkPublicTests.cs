@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
@@ -747,6 +748,22 @@ namespace Aikido.Zen.Test
             });
         }
 
+        private static void PatchAiCapture(string? flag, Context? context = null)
+        {
+            const string feature = "AIKIDO_FEATURE_AI_NETWORK_CAPTURE";
+            var previous = Environment.GetEnvironmentVariable(feature);
+            Patcher.Unpatch();
+            try
+            {
+                Environment.SetEnvironmentVariable(feature, flag);
+                Patcher.PatchSinks(() => context!);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(feature, previous);
+            }
+        }
+
         [TestCase(null, "/v1/responses", HttpCompletionOption.ResponseContentRead, 0)]
         [TestCase("false", "/v1/responses", HttpCompletionOption.ResponseContentRead, 0)]
         [TestCase("true", "/proxy/v1/responses?key=hidden", HttpCompletionOption.ResponseContentRead, 1)]
@@ -757,19 +774,7 @@ namespace Aikido.Zen.Test
         [TestCase("true", "/foo?path=/v1/responses", HttpCompletionOption.ResponseContentRead, 0)]
         public async Task HttpClient_CapturesBufferedAiResponsesOnlyWhenEnabled(string? flag, string path, HttpCompletionOption option, int calls, bool chunked = false)
         {
-            const string feature = "AIKIDO_FEATURE_AI_NETWORK_CAPTURE";
-            var previous = Environment.GetEnvironmentVariable(feature);
-            Patcher.Unpatch();
-            try
-            {
-                Environment.SetEnvironmentVariable(feature, flag);
-                Patcher.PatchSinks(() => null!);
-            }
-            finally
-            {
-                Environment.SetEnvironmentVariable(feature, previous);
-            }
-
+            PatchAiCapture(flag);
             const string body = """{"model":"demo","usage":{"input_tokens":8,"output_tokens":4,"total_tokens":999}}""";
             using var server = new KeepAliveServer(body, chunked);
             using var client = new HttpClient(new SocketsHttpHandler { UseProxy = false });
@@ -777,7 +782,11 @@ namespace Aikido.Zen.Test
             using var request = new HttpRequestMessage(HttpMethod.Post, origin + path);
             using var response = await client.SendAsync(request, option);
             var results = _agent.ConstructHeartbeat().Ai.ToList();
-            if (chunked) Assert.That(response.Headers.TransferEncodingChunked, Is.True);
+            if (chunked)
+            {
+                Assert.That(response.Headers.TransferEncodingChunked, Is.True);
+                Assert.That(response.Content.Headers.Contains("Content-Length"), Is.False);
+            }
             Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo(body));
             Assert.That(results.Count, Is.EqualTo(calls));
             if (calls > 0)
@@ -788,6 +797,61 @@ namespace Aikido.Zen.Test
                 Assert.That(usage.Model, Is.EqualTo("demo"));
                 Assert.That(usage.Tokens.Total, Is.EqualTo(12));
             }
+        }
+
+        [TestCase(2 * 1024 * 1024, 1)]
+        [TestCase(2 * 1024 * 1024 + 1, 0)]
+        public async Task HttpClient_LimitsAiCaptureByDecompressedSize(int size, int calls)
+        {
+            PatchAiCapture("true");
+            var body = """{"model":"demo"}""".PadRight(size);
+            using var server = new KeepAliveServer(body, gzip: true);
+            using var client = new HttpClient(new SocketsHttpHandler { UseProxy = false, AutomaticDecompression = DecompressionMethods.GZip });
+            using var response = await client.PostAsync($"http://127.0.0.1:{server.Port}/v1/responses", null);
+
+            Assert.That(response.Content.Headers.Contains("Content-Length"), Is.False);
+            Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo(body));
+            Assert.That(_agent.ConstructHeartbeat().Ai.Count(), Is.EqualTo(calls));
+        }
+
+        [TestCase("POST", 200, "application/vnd.api+JSON", 1)]
+        [TestCase("GET", 200, "application/json", 0)]
+        [TestCase("POST", 400, "application/json", 0)]
+        [TestCase("POST", 200, "text/plain", 0)]
+        [TestCase("POST", 200, "application/json", 1, 256)]
+        [TestCase("POST", 200, "application/json", 0, 257)]
+        public async Task AiResponseSink_OnlyCountsSuccessfulJsonPosts(string method, int status, string mediaType, int calls, int modelLength = 4)
+        {
+            using var request = new HttpRequestMessage(new HttpMethod(method), "https://api.example/v1/responses");
+            OutboundRequestStateStore.SetHttpRequestState(request, new OutboundRequestState(request.RequestUri!, null!));
+            var model = new string('x', modelLength);
+            using var response = new HttpResponseMessage((HttpStatusCode)status)
+            {
+                Content = new StringContent($$"""{"model":"{{model}}"}""", Encoding.UTF8, mediaType)
+            };
+            var task = Task.FromResult(response);
+            AiResponseSink.OnBufferedResponse(request, HttpCompletionOption.ResponseContentRead, ref task);
+
+            Assert.That(await task, Is.SameAs(response));
+            Assert.That(_agent.ConstructHeartbeat().Ai.Count(), Is.EqualTo(calls));
+        }
+
+        [TestCase(false, 1)]
+        [TestCase(true, 0)]
+        public async Task HttpClient_CountsAiUsageOnProtectionOffRoutesUnlessBypassed(bool bypassed, int calls)
+        {
+            var context = CreateContext();
+            context.Bypassed = bypassed;
+            _agent.Context.Config.UpdateRatelimitedRoutes(new[]
+            {
+                new EndpointConfig { Method = context.Method, Route = context.Route, ForceProtectionOff = true }
+            });
+            PatchAiCapture("true", context);
+            using var server = new KeepAliveServer("""{"model":"demo"}""");
+            using var client = new HttpClient(new SocketsHttpHandler { UseProxy = false });
+            using var response = await client.PostAsync($"http://127.0.0.1:{server.Port}/v1/responses", null);
+
+            Assert.That(_agent.ConstructHeartbeat().Ai.Count(), Is.EqualTo(calls));
         }
 
         private static MethodInfo GetHttpClientSendAsyncMethod()
@@ -854,12 +918,12 @@ namespace Aikido.Zen.Test
             private readonly Task _task;
             private TcpClient? _client;
 
-            internal KeepAliveServer(string? json = null, bool chunked = false)
+            internal KeepAliveServer(string? json = null, bool chunked = false, bool gzip = false)
             {
                 _listener = new TcpListener(IPAddress.Loopback, 0);
                 _listener.Start();
                 Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
-                _task = Run(json, chunked);
+                _task = Run(json, chunked, gzip);
             }
 
             internal int Port { get; }
@@ -883,13 +947,28 @@ namespace Aikido.Zen.Test
                 _cancellation.Dispose();
             }
 
-            private async Task Run(string? json, bool chunked)
+            private async Task Run(string? json, bool chunked, bool gzip)
             {
                 try
                 {
                     _client = await _listener.AcceptTcpClientAsync();
                     AcceptedConnections++;
                     using var stream = _client.GetStream();
+                    var body = Encoding.ASCII.GetBytes(json ?? "OK");
+                    if (gzip)
+                    {
+                        using var compressed = new MemoryStream();
+                        using (var encoder = new GZipStream(compressed, CompressionLevel.Fastest))
+                            encoder.Write(body);
+                        body = compressed.ToArray();
+                    }
+                    var headers = Encoding.ASCII.GetBytes(
+                        "HTTP/1.1 200 OK\r\n" +
+                        (chunked ? "Transfer-Encoding: chunked\r\n" : $"Content-Length: {body.Length}\r\n") +
+                        (gzip ? "Content-Encoding: gzip\r\n" : "") +
+                        (json == null ? "" : "Content-Type: application/json\r\n") +
+                        "Connection: keep-alive\r\n\r\n" +
+                        (chunked ? $"{body.Length:X}\r\n" : ""));
 
                     while (!_cancellation.IsCancellationRequested)
                     {
@@ -899,15 +978,9 @@ namespace Aikido.Zen.Test
                         }
 
                         RequestCount++;
-                        var body = json ?? "OK";
-                        var response = Encoding.ASCII.GetBytes(
-                            "HTTP/1.1 200 OK\r\n" +
-                            (chunked ? "Transfer-Encoding: chunked\r\n" : $"Content-Length: {body.Length}\r\n") +
-                            (json == null ? "" : "Content-Type: application/json\r\n") +
-                            "Connection: keep-alive\r\n" +
-                            "\r\n" +
-                            (chunked ? $"{body.Length:X}\r\n{body}\r\n0\r\n\r\n" : body));
-                        await stream.WriteAsync(response, 0, response.Length, _cancellation.Token);
+                        await stream.WriteAsync(headers, _cancellation.Token);
+                        await stream.WriteAsync(body, _cancellation.Token);
+                        if (chunked) await stream.WriteAsync("\r\n0\r\n\r\n"u8.ToArray(), _cancellation.Token);
                     }
                 }
                 catch (ObjectDisposedException)

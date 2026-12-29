@@ -25,14 +25,19 @@ namespace Aikido.Zen.Core.Sinks
             var response = await task.ConfigureAwait(false);
             try
             {
+                if (!response.IsSuccessStatusCode || Context.IsBypassed(state.Context)) return response;
+
                 var headers = response.Content?.Headers;
-                if (!response.IsSuccessStatusCode || headers == null || !headers.ContentLength.HasValue ||
-                    headers.ContentLength > MaxResponseBytes ||
-                    !string.Equals(headers.ContentType?.MediaType, "application/json", StringComparison.OrdinalIgnoreCase) ||
-                    Context.IsBypassed(state.Context) || Agent.Instance.Context.Config.IsProtectionDisabledForEndpoint(state.Context))
+                var mediaType = headers?.ContentType?.MediaType;
+                if (mediaType == null || (!mediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase) &&
+                    !mediaType.EndsWith("+json", StringComparison.OrdinalIgnoreCase)))
                     return response;
 
+                // Reading ContentLength can add the header to a buffered response.
+                if (headers.Contains("Content-Length") && headers.ContentLength > MaxResponseBytes) return response;
                 var bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                if (bytes.Length > MaxResponseBytes) return response;
+
                 using (var json = JsonDocument.Parse(bytes))
                 {
                     var root = json.RootElement;
