@@ -10,6 +10,32 @@ namespace Aikido.Zen.Test
         private const string InvalidSqlQuery = "SELECT * FROM users WHERE name = 'abc' OR 1=1 /*";
         private const string InvalidSqlUserInput = "abc' OR 1=1 /*";
 
+        [TestCase("1")]
+        [TestCase("21")]
+        public void DetectSQLInjection_WhenInputMatchesEfParameterAndFinalSemicolon_ReturnsNotDetected(string parameterNumber)
+        {
+            var query = "SET IMPLICIT_TRANSACTIONS OFF;\n" +
+                "SET NOCOUNT ON;\n" +
+                "UPDATE [Records] SET [UpdatedAt] = @p0\n" +
+                "OUTPUT 1\n" +
+                $"WHERE [Id] = @p{parameterNumber};";
+
+            var result = SQLInjectionDetector.DetectSQLInjection(query, "1;", SQLDialect.MicrosoftSQL);
+
+            Assert.That(result, Is.EqualTo(SQLInjectionDetectionResult.NotDetected));
+        }
+
+        [TestCase(SQLDialect.Generic)]
+        [TestCase(SQLDialect.MicrosoftSQL)]
+        public void DetectSQLInjection_WhenSemicolonTruncatesStockCheck_ReturnsDetected(SQLDialect dialect)
+        {
+            var query = "UPDATE inventory SET reserved = reserved + 1 WHERE sku = 1; AND reserved < stock";
+
+            var result = SQLInjectionDetector.DetectSQLInjection(query, "1;", dialect);
+
+            Assert.That(result, Is.EqualTo(SQLInjectionDetectionResult.Detected));
+        }
+
         [TestCaseSource(nameof(GetTestData))]
         public void IsSQLInjection_ShouldDetectInjection(string command, SQLDialect dialect, string userInput, string description, bool expectedResult)
         {
