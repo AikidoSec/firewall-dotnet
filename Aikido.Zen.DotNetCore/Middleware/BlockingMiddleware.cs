@@ -56,18 +56,13 @@ namespace Aikido.Zen.DotNetCore.Middleware
                     await context.Response.WriteAsync($"You are rate limited by Aikido firewall. (Your IP: {remoteAddress})");
                     return;
                 }
-
-                await context.TryServeSidequestAsync(aikidoContext, agent);
             }
-            catch (Exception ex) when (!aikidoContext.ServedSidequest)
+            catch (Exception ex)
             {
                 LogHelper.ErrorLog(Agent.Logger, $"Error blocking request: {ex.Message}");
             }
 
-            if (!aikidoContext.ServedSidequest)
-            {
-                await next(context);
-            }
+            await next(context);
         }
 
         internal static string GetRetryAfterHeaderValue(RateLimitingConfig config)

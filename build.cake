@@ -14,7 +14,7 @@ if (!string.IsNullOrEmpty(framework))
 }
 var solution = "./Aikido.Zen.sln";
 var projectName = "Aikido.Zen.Core";
-var zenInternalsVersion = "0.1.76";
+var zenInternalsVersion = "0.1.77";
 var libVersion = Argument("libVersion", XmlPeek("./Directory.Build.props", "/Project/PropertyGroup/Version"));
 
 var baseUrl = $"https://github.com/AikidoSec/zen-internals/releases/download/v{zenInternalsVersion}/";

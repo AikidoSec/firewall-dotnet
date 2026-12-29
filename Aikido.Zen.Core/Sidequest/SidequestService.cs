@@ -9,21 +9,21 @@ namespace Aikido.Zen.Core.Sidequest
 {
     internal sealed class SidequestService
     {
-        private static int _inflight;
         private readonly IRuntimeAPIClient _runtimeApi;
         private readonly CancellationToken _shutdown;
         private readonly SemaphoreSlim _refreshRequested = new SemaphoreSlim(0, 1);
         private readonly TimeSpan _pollInterval;
         private readonly TimeSpan _eventThrottle;
         private readonly Stopwatch _sinceLastEventRefresh = new Stopwatch();
-        private readonly SidequestState _state = new SidequestState();
+        private readonly SidequestState _state;
         private readonly object _lock = new object();
         private Task _pollingTask;
 
-        internal SidequestService(IRuntimeAPIClient api, CancellationToken shutdown,
+        internal SidequestService(IRuntimeAPIClient api, SidequestState state, CancellationToken shutdown,
             TimeSpan? pollInterval = null, TimeSpan? eventThrottle = null)
         {
             _runtimeApi = api;
+            _state = state;
             _shutdown = shutdown;
             _pollInterval = pollInterval ?? TimeSpan.FromMinutes(1);
             _eventThrottle = eventThrottle ?? TimeSpan.FromSeconds(9);
@@ -53,49 +53,6 @@ namespace Aikido.Zen.Core.Sidequest
                 }
             }
         }
-
-        internal SidequestSettings GetSettingsForIp(string ip) => _state.GetSettingsForIp(ip);
-
-        internal async Task<SidequestDecoy> GetDecoyAsync(Context context, SidequestSettings settings, string rawTarget,
-            string contentType, CancellationToken requestAborted)
-        {
-            if (string.IsNullOrEmpty(rawTarget) || rawTarget[0] != '/') return null;
-            var inflight = Interlocked.Increment(ref _inflight);
-            try
-            {
-                if (inflight > settings.MaxInflightRequests) return null;
-                var elapsed = Stopwatch.StartNew();
-                using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(_shutdown, requestAborted))
-                {
-                    deadline.CancelAfter(settings.ResponseTimeoutMs);
-                    bool WithinDeadline() => !deadline.IsCancellationRequested && elapsed.ElapsedMilliseconds < settings.ResponseTimeoutMs;
-
-                    var end = rawTarget.AsSpan().IndexOfAny('?', '#');
-                    var path = end < 0 ? rawTarget : rawTarget.Substring(0, end);
-                    var token = EnvironmentHelper.Token;
-                    var action = await _runtimeApi.GetSidequestResponse(token, context.RemoteAddress, context.User?.Id,
-                        context.Method, path, deadline.Token);
-                    if (action is SidequestFormContinuation form)
-                    {
-                        if (!WithinDeadline()) return null;
-                        var fields = SidequestFormFields.Select(context, contentType, form.BodyFields, settings.MaxBodySizeBytes);
-                        if (fields == null || !WithinDeadline()) return null;
-                        action = await _runtimeApi.SubmitSidequestForm(token, context.RemoteAddress, form.ContinuationId, fields, deadline.Token);
-                    }
-                    return WithinDeadline() ? action as SidequestDecoy : null;
-                }
-            }
-            catch (Exception)
-            {
-                return null;
-            }
-            finally
-            {
-                Interlocked.Decrement(ref _inflight);
-            }
-        }
-
-        internal void ApplyIpChanges(SidequestIpChanges changes) => _state.ApplyIpChanges(changes);
 
         internal void OnConfigUpdated()
         {
