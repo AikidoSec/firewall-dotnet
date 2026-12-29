@@ -7,9 +7,17 @@ namespace Aikido.Zen.Core.Helpers
 {
     internal class APIHelper
     {
+        private const string AgentRequestKey = "Aikido.Zen.AgentRequest";
+        private static readonly object AgentRequestMarker = new object();
+
+        internal static bool IsAgentRequest(HttpRequestMessage request) =>
+            request != null && request.Properties.TryGetValue(AgentRequestKey, out var marker) &&
+            ReferenceEquals(marker, AgentRequestMarker);
+
         internal static HttpRequestMessage CreateRequest(string token, Uri baseUrl, string path, HttpMethod method, HttpContent content = null)
         {
             var request = new HttpRequestMessage(method, new Uri(baseUrl, path));
+            request.Properties[AgentRequestKey] = AgentRequestMarker;
             request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(token);
             request.Headers.AcceptEncoding.Add(new System.Net.Http.Headers.StringWithQualityHeaderValue("gzip"));
             AgentRequestHeaders.AddTo(request);

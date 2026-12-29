@@ -103,6 +103,33 @@ namespace Aikido.Zen.Test
             Assert.That(_agent.Context.AttacksDetected, Is.Zero);
         }
 
+        [TestCase("true")]
+        [TestCase("false")]
+        public async Task BlockNewOutgoingRequests_AllowsOnlyAgentRequestsOnSameClient(string block)
+        {
+            Environment.SetEnvironmentVariable("AIKIDO_BLOCK", block);
+            _agent.Context.Config.UpdateOutboundDomains(true, Array.Empty<OutboundDomainConfig>());
+            using var server = new KeepAliveServer();
+            var endpoint = $"http://127.0.0.1:{server.Port}";
+            var previousEndpoint = Environment.GetEnvironmentVariable("AIKIDO_ENDPOINT");
+            Environment.SetEnvironmentVariable("AIKIDO_ENDPOINT", endpoint);
+            try
+            {
+                using var client = ApiClientHttpClientFactory.Create(3000);
+                var reporting = new ReportingAPIClient(client);
+                var runtime = new RuntimeAPIClient(client);
+                Assert.That((await reporting.GetFirewallLists("token", CancellationToken.None)).Success, Is.True);
+                Assert.That((await runtime.GetConfigLastUpdated("token", CancellationToken.None)).Success, Is.True);
+                Assert.That(_agent.Context.Hostnames.Any(h => h.Hostname == "127.0.0.1" && h.Port == server.Port), Is.True);
+
+                Assert.ThrowsAsync<AikidoException>(() => client.GetAsync(endpoint + "/config"));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("AIKIDO_ENDPOINT", previousEndpoint);
+            }
+        }
+
         [Test]
         public void OnRequest_WhenForceProtectionOffRoute_SkipsDomainBlocking()
         {
@@ -860,7 +887,7 @@ namespace Aikido.Zen.Test
                             "Content-Length: 2\r\n" +
                             "Connection: keep-alive\r\n" +
                             "\r\n" +
-                            "OK");
+                            "{}");
                         await stream.WriteAsync(response, 0, response.Length, _cancellation.Token);
                     }
                 }

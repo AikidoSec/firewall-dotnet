@@ -60,7 +60,7 @@ namespace Aikido.Zen.Core.Sinks
                 // The first pass stores state and inspects the outbound host; later passes are duplicates.
                 _ => isNestedRequest
                     ? InspectionResult.Allow(skipStats: true)
-                    : InspectOutboundRequest(targetUri));
+                    : InspectOutboundRequest(targetUri, request));
         }
 
         [SinkPostfix("System.Net.Http", "System.Net.Http.HttpClientHandler", "CreateAndPrepareWebRequest", "System.Net.Http.HttpRequestMessage")]
@@ -277,7 +277,7 @@ namespace Aikido.Zen.Core.Sinks
             }
         }
 
-        private static InspectionResult InspectOutboundRequest(Uri targetUri)
+        private static InspectionResult InspectOutboundRequest(Uri targetUri, HttpRequestMessage request = null)
         {
             if (targetUri == null)
             {
@@ -289,7 +289,7 @@ namespace Aikido.Zen.Core.Sinks
 
             Agent.Instance.CaptureOutboundRequest(hostname, port);
 
-            if (Agent.Instance.Context.Config.ShouldBlockOutgoingRequest(hostname))
+            if (Agent.Instance.Context.Config.ShouldBlockOutgoingRequest(hostname) && !APIHelper.IsAgentRequest(request))
             {
                 return InspectionResult.Block(
                     AttackKind.OutboundConnectionBlocked,
