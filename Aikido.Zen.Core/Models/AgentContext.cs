@@ -272,11 +272,11 @@ namespace Aikido.Zen.Core.Models
             return false;
         }
 
-        internal static (string Body, string ContentType) GetBlockResponse(string reason, string remoteAddress)
+        internal static string GetBlockMessage(string reason, string remoteAddress)
         {
             return reason == SidequestReason
-                ? ($"Your IP address is blocked due to {reason}. (Your IP: {remoteAddress})", "text/plain")
-                : ($"Your request is blocked: {reason}", null);
+                ? $"Your IP address is blocked due to {reason}. (Your IP: {remoteAddress})"
+                : $"Your request is blocked: {reason}";
         }
 
         public IEnumerable<Host> Hostnames => _hostnames.GetValues();

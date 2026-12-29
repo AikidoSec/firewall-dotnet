@@ -89,7 +89,7 @@ namespace Aikido.Zen.Core.Helpers
         // RFC 7230 token character. Anything else ends the type or subtype, which is why this is an allow
         // list: char.IsLetterOrDigit would accept Unicode letters the RFC excludes, and listing delimiters
         // instead would treat every non-ASCII character as part of the subtype.
-        private static bool IsTokenChar(char c)
+        internal static bool IsTokenChar(char c)
         {
             return (c >= 'a' && c <= 'z')
                 || (c >= 'A' && c <= 'Z')

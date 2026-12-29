@@ -30,15 +30,10 @@ namespace Aikido.Zen.DotNetCore.Middleware
                 if (agentContext.IsBlocked(aikidoContext, out var reason))
                 {
                     agentContext.AddAbortedRequest();
-                    var response = AgentContext.GetBlockResponse(reason, aikidoContext.RemoteAddress);
-                    if (response.ContentType != null)
-                    {
-                        context.Response.ContentType = response.ContentType;
-                    }
-
+                    context.Response.ContentType = "text/plain";
                     context.Response.StatusCode = 403;
                     LogHelper.DebugLog(Agent.Logger, $"Request blocked: {HttpUtility.HtmlEncode(reason)}");
-                    await context.Response.WriteAsync(HttpUtility.HtmlEncode(response.Body));
+                    await context.Response.WriteAsync(HttpUtility.HtmlEncode(AgentContext.GetBlockMessage(reason, aikidoContext.RemoteAddress)));
                     return;
                 }
 
