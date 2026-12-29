@@ -10,28 +10,20 @@ namespace Aikido.Zen.Test
         private const string InvalidSqlQuery = "SELECT * FROM users WHERE name = 'abc' OR 1=1 /*";
         private const string InvalidSqlUserInput = "abc' OR 1=1 /*";
 
-        [TestCase("1")]
-        [TestCase("21")]
-        public void DetectSQLInjection_WhenInputMatchesEfParameterAndFinalSemicolon_ReturnsNotDetected(string parameterNumber)
+        [TestCase("SELECT title FROM books LIMIT 27;   ", "27;", SQLDialect.MySQL)]
+        [TestCase("SELECT [Title] FROM [Books] WHERE [Rating] >= @p68;\r\n", "8;", SQLDialect.MicrosoftSQL)]
+        public void DetectSQLInjection_WhenNumericInputMatchesFinalSemicolon_ReturnsNotDetected(string query, string userInput, SQLDialect dialect)
         {
-            var query = "SET IMPLICIT_TRANSACTIONS OFF;\n" +
-                "SET NOCOUNT ON;\n" +
-                "UPDATE [Records] SET [UpdatedAt] = @p0\n" +
-                "OUTPUT 1\n" +
-                $"WHERE [Id] = @p{parameterNumber};";
-
-            var result = SQLInjectionDetector.DetectSQLInjection(query, "1;", SQLDialect.MicrosoftSQL);
+            var result = SQLInjectionDetector.DetectSQLInjection(query, userInput, dialect);
 
             Assert.That(result, Is.EqualTo(SQLInjectionDetectionResult.NotDetected));
         }
 
-        [TestCase(SQLDialect.Generic)]
-        [TestCase(SQLDialect.MicrosoftSQL)]
-        public void DetectSQLInjection_WhenSemicolonTruncatesStockCheck_ReturnsDetected(SQLDialect dialect)
+        [TestCase("DELETE FROM jobs WHERE retries = 43; AND completed = 0", "43;", SQLDialect.Generic)]
+        [TestCase("SELECT title FROM books LIMIT 27; DELETE FROM books;", "27; DELETE FROM books;", SQLDialect.MySQL)]
+        public void DetectSQLInjection_WhenInputTerminatesStatementBeforeRemainingSql_ReturnsDetected(string query, string userInput, SQLDialect dialect)
         {
-            var query = "UPDATE inventory SET reserved = reserved + 1 WHERE sku = 1; AND reserved < stock";
-
-            var result = SQLInjectionDetector.DetectSQLInjection(query, "1;", dialect);
+            var result = SQLInjectionDetector.DetectSQLInjection(query, userInput, dialect);
 
             Assert.That(result, Is.EqualTo(SQLInjectionDetectionResult.Detected));
         }
