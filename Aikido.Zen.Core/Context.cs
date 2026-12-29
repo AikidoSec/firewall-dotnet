@@ -35,7 +35,6 @@ namespace Aikido.Zen.Core
         public object ParsedBody { get; set; }
 
         internal bool Bypassed { get; set; }
-        internal bool ServedSidequest { get; set; }
 
         internal bool IsBehindTrustedProxy { get; set; }
 

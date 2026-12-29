@@ -221,8 +221,9 @@ namespace Aikido.Zen.Test
             });
         }
 
-        [Test]
-        public void IsBlocked_WithBlockedIp_TracksMonitoredAndBlockedIpKeys()
+        [TestCase("known_threat_actors/public_scanners", "8.8.8.0/24")]
+        [TestCase("playbook_blocklist/playbook", "8.8.8.8")]
+        public void IsBlocked_WithBlockedIp_TracksMonitoredAndBlockedIpKeys(string key, string ip)
         {
             // Arrange
             var monitoredIpList = new FirewallListsAPIResponse.IPList
@@ -230,10 +231,14 @@ namespace Aikido.Zen.Test
                 Key = "tor/exit_nodes",
                 Ips = new[] { "8.8.8.0/24" }
             };
+            _agentContext.Sidequest.ApplyConfig(new SidequestConfigResponse
+            {
+                UpdatedAt = 1, Enabled = true, SidequestIPs = new[] { "8.8.8.8" }
+            });
             var blockedIpList = new FirewallListsAPIResponse.IPList
             {
-                Key = "known_threat_actors/public_scanners",
-                Ips = new[] { "8.8.8.0/24" }
+                Key = key,
+                Ips = new[] { ip }
             };
             _agentContext.Config.UpdateFirewallLists(new FirewallListsAPIResponse
             {
@@ -258,7 +263,7 @@ namespace Aikido.Zen.Test
                 Assert.That(blocked, Is.True);
                 Assert.That(reason, Is.EqualTo("IP is blocked"));
                 Assert.That(_agentContext.Stats.IpAddresses.Breakdown["tor/exit_nodes"], Is.EqualTo(1));
-                Assert.That(_agentContext.Stats.IpAddresses.Breakdown["known_threat_actors/public_scanners"], Is.EqualTo(1));
+                Assert.That(_agentContext.Stats.IpAddresses.Breakdown[key], Is.EqualTo(1));
             });
         }
 
