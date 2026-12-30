@@ -14,6 +14,8 @@ namespace Aikido.Zen.DotNetFramework
 {
     public class Zen
     {
+        private static readonly RuntimePackageTracker PackageTracker = new RuntimePackageTracker();
+
         // we need to reference Harmony somewhere to ensure it is copied with our package
         private static HarmonyLib.Harmony harmony = new HarmonyLib.Harmony("reference");
 
@@ -56,6 +58,10 @@ namespace Aikido.Zen.DotNetFramework
             // making sure the http modules are installed
             CheckModules();
             Agent.Instance.Start();
+            if (!string.IsNullOrEmpty(EnvironmentHelper.Token))
+            {
+                PackageTracker.Start(Agent.Instance, HttpContext.Current.ApplicationInstance.GetType());
+            }
             EnvironmentHelper.ReportValues();
         }
 

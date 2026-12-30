@@ -5,4 +5,43 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
+
+  <!-- ASP.NET deployments can omit NuGet metadata. Keep the mapping with the application assembly. -->
+  <Target Name="AikidoZenMapPackages" AfterTargets="ResolveReferences" Condition="'$(DesignTimeBuild)' != 'true'">
+    <!-- packages.config references lack NuGet metadata. Match their lib directory to an installed package
+         because dots in the package ID make the directory name alone ambiguous. -->
+    <XmlPeek Condition="Exists('packages.config')" XmlInputPath="packages.config" Query="/packages/package" ContinueOnError="WarnAndContinue">
+      <Output TaskParameter="Result" ItemName="_ZenConfigEntry" />
+    </XmlPeek>
+    <ItemGroup Condition="'@(_ZenConfigEntry->Count())' != '0'">
+      <_ZenPackage Include="@(_ZenConfigEntry)">
+        <Id>$([System.Text.RegularExpressions.Regex]::Match('%(Identity)', '(?&lt;= id=&quot;)[^&quot;]+'))</Id>
+        <Version>$([System.Text.RegularExpressions.Regex]::Match('%(Identity)', '(?&lt;= version=&quot;)[^&quot;]+'))</Version>
+      </_ZenPackage>
+      <_ZenPackageByFolder Include="@(_ZenPackage)">
+        <PackageFolder>%(Id).%(Version)</PackageFolder>
+      </_ZenPackageByFolder>
+      <_ZenReference Include="@(ReferencePath)" Condition="'%(ReferencePath.NuGetPackageId)' == ''">
+        <PackageFolder>$([System.Text.RegularExpressions.Regex]::Match('%(ReferencePath.FullPath)', '(?i)[^\\/]+(?=[\\/]lib[\\/](?:[^\\/]+[\\/])?[^\\/]+$)'))</PackageFolder>
+      </_ZenReference>
+    </ItemGroup>
+    <ItemGroup>
+      <_ZenMapped Include="@(_ZenReference)" Condition="'%(PackageFolder)' != '' and '@(_ZenPackageByFolder->Count())' == '1'">
+        <NuGetPackageId>@(_ZenPackageByFolder->'%(Id)')</NuGetPackageId>
+        <NuGetPackageVersion>@(_ZenPackageByFolder->'%(Version)')</NuGetPackageVersion>
+      </_ZenMapped>
+    </ItemGroup>
+    <ItemGroup>
+      <_ZenMapped Include="@(ReferencePath)" Condition="'%(ReferencePath.NuGetPackageId)' != '' and '%(ReferencePath.NuGetPackageVersion)' != ''" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_ZenPackageFile>$(IntermediateOutputPath)$(MSBuildProjectName).Zen.packages</_ZenPackageFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_ZenPackageFile)" Lines="@(_ZenMapped->'%(FusionName)|%(NuGetPackageId)|%(NuGetPackageVersion)')"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" ContinueOnError="WarnAndContinue" />
+    <ItemGroup Condition="Exists('$(_ZenPackageFile)') and '$(MSBuildLastTaskResult)' == 'true'">
+      <EmbeddedResource Include="$(_ZenPackageFile)" LogicalName="Aikido.Zen.Packages" />
+      <FileWrites Include="$(_ZenPackageFile)" />
+    </ItemGroup>
+  </Target>
 </Project>

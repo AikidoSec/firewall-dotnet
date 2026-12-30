@@ -16,6 +16,36 @@ namespace Aikido.Zen.Tests.DotNetFramework
 {
     public class ZenTests
     {
+        [Test]
+        public void PackageTracking_ReportsLoadedAssembliesByNuGetIdentity()
+        {
+            var api = new ZenApi(new Mock<IReportingAPIClient>().Object, new Mock<IRuntimeAPIClient>().Object);
+            using (var agent = new Agent(api))
+            using (var tracker = new Aikido.Zen.DotNetFramework.RuntimePackageTracker())
+            {
+                tracker.Start(agent, typeof(ZenTests));
+                var packages = agent.ConstructHeartbeat().Packages;
+
+                Assert.That(packages.Single(p => p.Name == "NUnit").Version, Is.EqualTo("4.3.2"));
+                Assert.That(packages.Single(p => p.Name == "Castle.Core").Version, Is.EqualTo("5.1.1"));
+                Assert.That(packages.Any(p => p.Name == "nunit.framework"), Is.False);
+
+                tracker.Start(agent, typeof(ZenTests));
+                Assert.That(agent.ConstructHeartbeat().Packages, Is.Empty);
+            }
+        }
+
+        [Test]
+        public void PackageTracking_WithoutPackageMap_SkipsUnidentifiedAssemblies()
+        {
+            var agent = new Mock<IAgent>();
+            using (var tracker = new Aikido.Zen.DotNetFramework.RuntimePackageTracker())
+            {
+                tracker.Start(agent.Object, typeof(object));
+                agent.Verify(a => a.AddRuntimePackage(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+            }
+        }
+
         [TestCase("true")]
         [TestCase("TRUE")]
         [TestCase("TrUe")]
