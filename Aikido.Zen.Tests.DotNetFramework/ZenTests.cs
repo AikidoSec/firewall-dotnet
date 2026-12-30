@@ -18,31 +18,39 @@ namespace Aikido.Zen.Tests.DotNetFramework
     public class ZenTests
     {
         [Test]
-        public void PackageTracking_ReportsLoadedAssembliesByNuGetIdentity()
+        public void PackageTracking_ReportsLoadedAssembliesOnce()
         {
             var api = new ZenApi(new Mock<IReportingAPIClient>().Object, new Mock<IRuntimeAPIClient>().Object);
             using (var agent = new Agent(api))
             using (var tracker = new RuntimeAssemblyTracker(agent))
             {
-                var resolve = AssemblyToPackageMatcher.Create(typeof(ZenTests));
-                tracker.Start(resolve);
+                tracker.Start(assembly => AssemblyToPackageMatcher.Resolve(assembly, typeof(ZenTests)));
                 tracker.ProcessPending();
                 var packages = agent.ConstructHeartbeat().Packages;
 
-                Assert.That(packages.Single(p => p.Name == "NUnit").Version, Is.EqualTo("4.3.2"));
+                Assert.That(packages.Single(p => p.Name == "nunit.framework").Version, Is.EqualTo("4.3.2"));
                 Assert.That(packages.Single(p => p.Name == "Castle.Core").Version, Is.EqualTo("5.1.1"));
-                Assert.That(packages.Any(p => p.Name == "nunit.framework"), Is.False);
 
-                tracker.Start(resolve);
                 tracker.ProcessPending();
-                Assert.That(agent.ConstructHeartbeat().Packages, Is.Empty);
+                Assert.That(agent.ConstructHeartbeat().Packages.Any(p => p.Name == "Castle.Core"), Is.False);
             }
         }
 
         [Test]
-        public void PackageTracking_WithoutPackageMap_SkipsUnidentifiedAssemblies()
+        public void PackageTracking_UsesAssemblyVersionWhenInformationalVersionIsMissing()
         {
-            Assert.That(AssemblyToPackageMatcher.Create(typeof(object)), Is.Null);
+            var assembly = typeof(Microsoft.Web.Infrastructure.DynamicModuleHelper.DynamicModuleUtility).Assembly;
+            var package = AssemblyToPackageMatcher.Resolve(assembly, typeof(ZenTests));
+
+            Assert.That(package.Name, Is.EqualTo("Microsoft.Web.Infrastructure"));
+            Assert.That(package.Version, Is.EqualTo("1.0.0"));
+        }
+
+        [Test]
+        public void PackageTracking_SkipsSystemAndApplicationAssemblies()
+        {
+            Assert.That(AssemblyToPackageMatcher.Resolve(typeof(object).Assembly, typeof(ZenTests)), Is.Null);
+            Assert.That(AssemblyToPackageMatcher.Resolve(typeof(ZenTests).Assembly, typeof(ZenTests)), Is.Null);
         }
 
         [TestCase("true")]

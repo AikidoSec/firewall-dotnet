@@ -60,7 +60,7 @@ namespace Aikido.Zen.DotNetFramework
             if (!string.IsNullOrEmpty(EnvironmentHelper.Token))
             {
                 var applicationType = HttpContext.Current.ApplicationInstance.GetType();
-                agent.PackageTracker.Start(AssemblyToPackageMatcher.Create(applicationType));
+                agent.PackageTracker.Start(assembly => AssemblyToPackageMatcher.Resolve(assembly, applicationType));
             }
             EnvironmentHelper.ReportValues();
         }

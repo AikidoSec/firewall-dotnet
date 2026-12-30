@@ -1,52 +1,40 @@
 using System;
-using System.Collections.Generic;
-using System.IO;
 using System.Reflection;
-using Aikido.Zen.Core;
-using Aikido.Zen.Core.Helpers;
 using Aikido.Zen.Core.Models;
 
 namespace Aikido.Zen.DotNetFramework
 {
     internal static class AssemblyToPackageMatcher
     {
-        internal static Func<Assembly, Package> Create(Type applicationType)
+        internal static Package Resolve(Assembly assembly, Type applicationType)
         {
-            try
+            if (assembly.GlobalAssemblyCache || string.IsNullOrEmpty(assembly.Location) ||
+                assembly == typeof(Package).Assembly)
             {
-                // ASP.NET can generate a Global.asax subclass in a different assembly from the application.
-                for (var type = applicationType; type != null; type = type.BaseType)
-                {
-                    using (var stream = type.Assembly.GetManifestResourceStream("Aikido.Zen.Packages"))
-                    {
-                        if (stream == null) continue;
+                return null;
+            }
 
-                        var packages = ReadPackageMap(stream);
-                        return assembly => packages.TryGetValue(assembly.FullName, out var package) ? package : null;
-                    }
-                }
-            }
-            catch (Exception ex)
+            // ASP.NET can generate a Global.asax subclass in a different assembly from the application.
+            for (var type = applicationType; type != null; type = type.BaseType)
             {
-                LogHelper.DebugLog(Agent.Logger, ex, "Failed to read the NuGet package map");
+                if (assembly == type.Assembly) return null;
             }
-            return null;
-        }
 
-        private static Dictionary<string, Package> ReadPackageMap(Stream stream)
-        {
-            var packages = new Dictionary<string, Package>(StringComparer.OrdinalIgnoreCase);
-            using (var reader = new StreamReader(stream))
+            var name = assembly.GetName();
+            var version = name.Version;
+            if (version == new Version(0, 0, 0, 0) || name.Name.EndsWith(".resources", StringComparison.OrdinalIgnoreCase))
             {
-                string line;
-                while ((line = reader.ReadLine()) != null)
-                {
-                    var fields = line.Split('|');
-                    if (fields.Length != 3 || Array.Exists(fields, string.IsNullOrEmpty)) continue;
-                    packages[fields[0]] = new Package { Name = fields[1], Version = fields[2] };
-                }
+                return null;
             }
-            return packages;
+
+            // The assembly version can stay fixed across releases, e.g. Newtonsoft.Json 13.0.3 uses 13.0.0.0.
+            var release = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+            if (Version.TryParse(release?.Split('+')[0], out var parsed) && parsed.Build >= 0 && parsed.Revision < 0)
+            {
+                version = parsed;
+            }
+
+            return new Package { Name = name.Name, Version = version.Revision > 0 ? version.ToString() : version.ToString(3) };
         }
     }
 }
