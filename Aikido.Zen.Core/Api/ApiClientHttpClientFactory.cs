@@ -11,6 +11,7 @@ namespace Aikido.Zen.Core.Api
         {
             var handler = new HttpClientHandler
             {
+                AllowAutoRedirect = false,
                 AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
             };
 
