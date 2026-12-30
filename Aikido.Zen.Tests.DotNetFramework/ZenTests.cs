@@ -8,6 +8,7 @@ using Aikido.Zen.Core;
 using Aikido.Zen.Core.Api;
 using Aikido.Zen.Core.Models;
 using Aikido.Zen.Core.Models.Events;
+using Aikido.Zen.DotNetFramework;
 using Moq;
 using NUnit.Framework;
 using FrameworkZen = Aikido.Zen.DotNetFramework.Zen;
@@ -21,16 +22,19 @@ namespace Aikido.Zen.Tests.DotNetFramework
         {
             var api = new ZenApi(new Mock<IReportingAPIClient>().Object, new Mock<IRuntimeAPIClient>().Object);
             using (var agent = new Agent(api))
-            using (var tracker = new Aikido.Zen.DotNetFramework.RuntimePackageTracker())
+            using (var tracker = new RuntimeAssemblyTracker(agent))
             {
-                tracker.Start(agent, typeof(ZenTests));
+                var resolve = AssemblyToPackageMatcher.Create(typeof(ZenTests));
+                tracker.Start(resolve);
+                tracker.ProcessPending();
                 var packages = agent.ConstructHeartbeat().Packages;
 
                 Assert.That(packages.Single(p => p.Name == "NUnit").Version, Is.EqualTo("4.3.2"));
                 Assert.That(packages.Single(p => p.Name == "Castle.Core").Version, Is.EqualTo("5.1.1"));
                 Assert.That(packages.Any(p => p.Name == "nunit.framework"), Is.False);
 
-                tracker.Start(agent, typeof(ZenTests));
+                tracker.Start(resolve);
+                tracker.ProcessPending();
                 Assert.That(agent.ConstructHeartbeat().Packages, Is.Empty);
             }
         }
@@ -38,12 +42,7 @@ namespace Aikido.Zen.Tests.DotNetFramework
         [Test]
         public void PackageTracking_WithoutPackageMap_SkipsUnidentifiedAssemblies()
         {
-            var agent = new Mock<IAgent>();
-            using (var tracker = new Aikido.Zen.DotNetFramework.RuntimePackageTracker())
-            {
-                tracker.Start(agent.Object, typeof(object));
-                agent.Verify(a => a.AddRuntimePackage(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-            }
+            Assert.That(AssemblyToPackageMatcher.Create(typeof(object)), Is.Null);
         }
 
         [TestCase("true")]

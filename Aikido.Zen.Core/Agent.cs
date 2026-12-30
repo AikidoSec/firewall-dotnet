@@ -51,8 +51,8 @@ namespace Aikido.Zen.Core
 
         private AgentContext _context;
         private readonly SidequestService _sidequestService;
-
         private readonly AttackWaveDetector _attackWaveDetector;
+        internal RuntimeAssemblyTracker PackageTracker { get; }
 
         // instance
         private static volatile Agent _instance;
@@ -119,6 +119,7 @@ namespace Aikido.Zen.Core
             _scheduledEvents = new ConcurrentDictionary<string, ScheduledItem>();
             _cancellationSource = new CancellationTokenSource();
             _context = new AgentContext();
+            PackageTracker = new RuntimeAssemblyTracker(this);
             _sidequestService = new SidequestService(_api.Runtime, _context.Sidequest, _cancellationSource.Token);
             _attackWaveDetector = new AttackWaveDetector();
             _nextPeriodicConfigRefreshAt =
@@ -280,6 +281,7 @@ namespace Aikido.Zen.Core
             {
                 // Cancel any pending operations
                 _cancellationSource.Cancel();
+                PackageTracker.Dispose();
 
                 _sidequestService.Completion.Wait(TimeSpan.FromSeconds(30));
 
@@ -543,6 +545,7 @@ namespace Aikido.Zen.Core
                         }
                     }
 
+                    PackageTracker.ProcessPending();
                     await ProcessScheduledEvents();
                     // we rate limit ourselves to 10 requests per second to the Zen API
                     var (shouldContinue, newCurrentSecond, newRequestCount) = await HandleRateLimit(currentSecond, requestsThisSecond);
