@@ -267,9 +267,9 @@ Here's how:
 
 ## Running in production (blocking) mode
 
-By default, Zen will only detect and report attacks to Aikido.
+By default, Zen detects and reports attacks to Aikido. Set the `AIKIDO_BLOCK` environment variable to `true` to block attacks.
 
-To block requests, set the `AIKIDO_BLOCK` environment variable to `true`.
+Zen enforces configured outbound domain rules even in detection mode (`AIKIDO_BLOCK=false`).
 
 See [Reporting to Aikido](#reporting-to-your-aikido-security-dashboard) to learn how to send events to Aikido.
 

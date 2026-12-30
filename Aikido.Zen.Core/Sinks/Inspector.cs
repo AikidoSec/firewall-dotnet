@@ -56,11 +56,9 @@ namespace Aikido.Zen.Core.Sinks
                 }
                 stopwatch.Stop();
 
-                var isBlocked = result?.AttackKind.HasValue == true && !EnvironmentHelper.DryMode;
-
-                // Blocked outbound connections don't get reported as attacks
-                var isAttack = result?.AttackKind.HasValue == true &&
-                                        result.AttackKind.Value != AttackKind.OutboundConnectionBlocked;
+                var isOutboundBlock = result?.AttackKind == AttackKind.OutboundConnectionBlocked;
+                var isAttack = result?.AttackKind.HasValue == true && !isOutboundBlock;
+                var isBlocked = isOutboundBlock || (isAttack && !EnvironmentHelper.DryMode);
 
                 try
                 {

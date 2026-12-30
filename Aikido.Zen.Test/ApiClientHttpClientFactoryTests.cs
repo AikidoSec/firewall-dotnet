@@ -1,7 +1,11 @@
 using Aikido.Zen.Core.Api;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using System;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
+using System.Threading.Tasks;
 
 namespace Aikido.Zen.Test
 {
@@ -16,6 +20,27 @@ namespace Aikido.Zen.Test
 
             Assert.That(encodings, Does.Contain("gzip"));
             Assert.That(encodings, Does.Contain("deflate"));
+        }
+
+        [Test]
+        public async Task Create_DoesNotFollowRedirects()
+        {
+            await using var server = WebApplication.CreateSlimBuilder().Build();
+            server.Urls.Add("http://127.0.0.1:0");
+            var destinationRequested = false;
+            server.MapGet("/config", () => Results.Redirect("/destination"));
+            server.MapGet("/destination", () =>
+            {
+                destinationRequested = true;
+                return Results.Ok();
+            });
+            await server.StartAsync();
+
+            using var httpClient = ApiClientHttpClientFactory.Create();
+            using var response = await httpClient.GetAsync($"{server.Urls.Single()}/config");
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+            Assert.That(destinationRequested, Is.False);
         }
 
         [Test]

@@ -63,11 +63,12 @@ namespace Aikido.Zen.Test
             _agent?.Dispose();
         }
 
-        [Test]
-        public void OnRequest_WhenDomainRuleBlocks_CapturesHostnameWithoutAttack()
+        [TestCase("true")]
+        [TestCase("false")]
+        public void OnRequest_WhenDomainRuleBlocks_CapturesHostnameWithoutAttack(string block)
         {
             // Arrange
-            Environment.SetEnvironmentVariable("AIKIDO_BLOCK", "true");
+            Environment.SetEnvironmentVariable("AIKIDO_BLOCK", block);
             _agent.Context.Config.UpdateOutboundDomains(false, new[]
             {
                 new OutboundDomainConfig { Hostname = "blocked.example", Mode = "block" }
@@ -85,24 +86,49 @@ namespace Aikido.Zen.Test
         }
 
         [Test]
-        public void OnRequest_WhenDryMode_DomainRuleDoesNotBlock()
+        public void OnRequest_WhenDryModeAndBlockNewOutgoingRequests_OnlyAllowsListedDomains()
         {
-            // Arrange
             Environment.SetEnvironmentVariable("AIKIDO_BLOCK", "false");
-            _agent.Context.Config.UpdateOutboundDomains(false, new[]
+            _agent.Context.Config.UpdateOutboundDomains(true, new[]
             {
-                new OutboundDomainConfig { Hostname = "blocked.example", Mode = "block" }
+                new OutboundDomainConfig { Hostname = "allowed.example", Mode = "allow" }
             });
 
-            // Act
-            var result = OnRequest(
-                new Uri("https://blocked.example/path"),
-                GetHttpClientSendAsyncMethod(),
-                CreateContext());
+            var method = GetHttpClientSendAsyncMethod();
+            var context = CreateContext();
+            Assert.That(OnRequest(new Uri("https://allowed.example/path"), method, context), Is.True);
+            var exception = Assert.Throws<AikidoException>(() => OnRequest(
+                new Uri("https://unknown.example/path"), method, context));
 
-            // Assert
-            Assert.That(result, Is.True);
-            Assert.That(_agent.Context.Hostnames.Any(h => h.Hostname == "blocked.example" && h.Port == 443), Is.True);
+            Assert.That(exception?.Message, Does.Contain("unknown.example"));
+            Assert.That(_agent.Context.AttacksDetected, Is.Zero);
+        }
+
+        [TestCase("true")]
+        [TestCase("false")]
+        public async Task BlockNewOutgoingRequests_AllowsOnlyAgentRequestsOnSameClient(string block)
+        {
+            Environment.SetEnvironmentVariable("AIKIDO_BLOCK", block);
+            _agent.Context.Config.UpdateOutboundDomains(true, Array.Empty<OutboundDomainConfig>());
+            using var server = new KeepAliveServer();
+            var endpoint = $"http://127.0.0.1:{server.Port}";
+            var previousEndpoint = Environment.GetEnvironmentVariable("AIKIDO_ENDPOINT");
+            Environment.SetEnvironmentVariable("AIKIDO_ENDPOINT", endpoint);
+            try
+            {
+                using var client = ApiClientHttpClientFactory.Create(3000);
+                var reporting = new ReportingAPIClient(client);
+                var runtime = new RuntimeAPIClient(client);
+                Assert.That((await reporting.GetFirewallLists("token", CancellationToken.None)).Success, Is.True);
+                Assert.That((await runtime.GetConfigLastUpdated("token", CancellationToken.None)).Success, Is.True);
+                Assert.That(_agent.Context.Hostnames.Any(h => h.Hostname == "127.0.0.1" && h.Port == server.Port), Is.True);
+
+                Assert.ThrowsAsync<AikidoException>(() => client.GetAsync(endpoint + "/config"));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("AIKIDO_ENDPOINT", previousEndpoint);
+            }
         }
 
         [Test]
@@ -954,7 +980,7 @@ namespace Aikido.Zen.Test
                     _client = await _listener.AcceptTcpClientAsync();
                     AcceptedConnections++;
                     using var stream = _client.GetStream();
-                    var body = Encoding.ASCII.GetBytes(json ?? "OK");
+                    var body = Encoding.ASCII.GetBytes(json ?? "{}");
                     if (gzip)
                     {
                         using var compressed = new MemoryStream();
