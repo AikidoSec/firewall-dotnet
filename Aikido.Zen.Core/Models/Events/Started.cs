@@ -15,7 +15,8 @@ namespace Aikido.Zen.Core.Models.Events
             "sidequest",
             "request_count_exclusions",
             "rate_limit_user_exclusions",
-            "packages"
+            "packages",
+            "wildcard_outbound_domains"
         };
 
         public static Started Create() {

@@ -62,26 +62,31 @@ namespace Aikido.Zen.Test
             _agent?.Dispose();
         }
 
-        [TestCase("true")]
-        [TestCase("false")]
-        public void OnRequest_WhenDomainRuleBlocks_CapturesHostnameWithoutAttack(string block)
+        [TestCase("true", "blocked.example.com")]
+        [TestCase("false", "blocked.example.com")]
+        [TestCase("true", "*.example.com")]
+        [TestCase("false", "*.example.com")]
+        public void OnRequest_WhenDomainRuleBlocks_CapturesHostnameWithoutAttack(string block, string rule)
         {
             // Arrange
             Environment.SetEnvironmentVariable("AIKIDO_BLOCK", block);
             _agent.Context.Config.UpdateOutboundDomains(false, new[]
             {
-                new OutboundDomainConfig { Hostname = "blocked.example", Mode = "block" }
+                new OutboundDomainConfig { Hostname = rule, Mode = "block" }
             });
 
             // Act / Assert
             var exception = Assert.Throws<AikidoException>(() => OnRequest(
-                new Uri("https://blocked.example/path"),
+                new Uri("https://blocked.example.com/path"),
                 GetHttpClientSendAsyncMethod(),
                 CreateContext()));
 
-            Assert.That(exception?.Message, Does.Contain("blocked.example"));
+            Assert.That(exception?.Message, Does.Contain("blocked.example.com"));
             Assert.That(_agent.Context.AttacksDetected, Is.EqualTo(0));
-            Assert.That(_agent.Context.Hostnames.Any(h => h.Hostname == "blocked.example" && h.Port == 443), Is.True);
+            var host = Heartbeat.Create(_agent.Context).Hostnames.Single();
+            Assert.That(host.Hostname, Is.EqualTo("blocked.example.com"));
+            Assert.That(host.Port, Is.EqualTo(443));
+            Assert.That(host.Hits, Is.EqualTo(1));
         }
 
         [Test]

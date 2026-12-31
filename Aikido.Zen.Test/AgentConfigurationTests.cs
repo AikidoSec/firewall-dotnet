@@ -368,6 +368,48 @@ namespace Aikido.Zen.Test
             Assert.That(_config.ShouldBlockOutgoingRequest("unknown.example"), Is.True);
         }
 
+        [TestCase("api.example.com", false)]
+        [TestCase("a.b.example.com", false)]
+        [TestCase("example.com", true)]
+        [TestCase("otherexample.com", true)]
+        [TestCase("api.example.com.other.org", true)]
+        [TestCase("blocked.example.com", true)]
+        [TestCase("jobs.internal.example.com", true)]
+        [TestCase("api.internal.example.com", false)]
+        [TestCase("API.INTERNAL.EXAMPLE.COM.", false)]
+        [TestCase("api.xn--mnchen-3ya.de", false)]
+        [TestCase("site.co.uk", false)]
+        [TestCase("127.0.0.1", false)]
+        [TestCase("api..example.com", true)]
+        public void ShouldBlockOutgoingRequest_PrefersExactThenMostSpecificWildcard(string hostname, bool blocked)
+        {
+            _config.UpdateOutboundDomains(true, new[]
+            {
+                new OutboundDomainConfig { Hostname = "api.internal.example.com", Mode = "allow" },
+                new OutboundDomainConfig { Hostname = "*.internal.example.com", Mode = "block" },
+                new OutboundDomainConfig { Hostname = "*.example.com", Mode = "allow" },
+                new OutboundDomainConfig { Hostname = "blocked.example.com", Mode = "block" },
+                new OutboundDomainConfig { Hostname = "*.münchen.de", Mode = "allow" },
+                new OutboundDomainConfig { Hostname = "*.co.uk", Mode = "allow" },
+                new OutboundDomainConfig { Hostname = "*.0.1", Mode = "allow" },
+            });
+
+            Assert.That(_config.ShouldBlockOutgoingRequest(hostname), Is.EqualTo(blocked));
+        }
+
+        [Test]
+        public void UpdateOutboundDomains_ReplacesWildcardRules()
+        {
+            _config.UpdateOutboundDomains(false, new[]
+            {
+                new OutboundDomainConfig { Hostname = "*.example.com", Mode = "block" }
+            });
+            Assert.That(_config.ShouldBlockOutgoingRequest("api.example.com"), Is.True);
+
+            _config.UpdateOutboundDomains(false, Array.Empty<OutboundDomainConfig>());
+            Assert.That(_config.ShouldBlockOutgoingRequest("api.example.com"), Is.False);
+        }
+
         [Test]
         public void UpdateOutboundDomains_IgnoresInvalidEntries()
         {
@@ -377,12 +419,20 @@ namespace Aikido.Zen.Test
                 new OutboundDomainConfig { Hostname = "valid.example", Mode = "block" },
                 new OutboundDomainConfig { Hostname = "", Mode = "block" },
                 new OutboundDomainConfig { Hostname = "other.example", Mode = "invalid" },
+                new OutboundDomainConfig { Hostname = "*.com", Mode = "block" },
+                new OutboundDomainConfig { Hostname = "*.com.", Mode = "block" },
+                new OutboundDomainConfig { Hostname = "*. example.com", Mode = "block" },
+                new OutboundDomainConfig { Hostname = "api*.example.com", Mode = "block" },
+                new OutboundDomainConfig { Hostname = "*.*.example.com", Mode = "block" },
                 null,
             });
 
             // Assert
             Assert.That(_config.ShouldBlockOutgoingRequest("valid.example"), Is.True);
             Assert.That(_config.ShouldBlockOutgoingRequest("other.example"), Is.False);
+            Assert.That(_config.ShouldBlockOutgoingRequest("example.com"), Is.False);
+            Assert.That(_config.ShouldBlockOutgoingRequest("api1.example.com"), Is.False);
+            Assert.That(_config.ShouldBlockOutgoingRequest("a.b.example.com"), Is.False);
         }
 
         [Test]
