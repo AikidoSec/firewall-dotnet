@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -27,16 +28,18 @@ namespace Aikido.Zen.Core.Sinks
             {
                 if (!response.IsSuccessStatusCode || Context.IsBypassed(state.Context)) return response;
 
-                var headers = response.Content?.Headers;
-                var mediaType = headers?.ContentType?.MediaType;
+                var mediaType = response.Content?.Headers.ContentType?.MediaType;
                 if (mediaType == null || (!mediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase) &&
                     !mediaType.EndsWith("+json", StringComparison.OrdinalIgnoreCase)))
                     return response;
 
-                // Reading ContentLength can add the header to a buffered response.
-                if (headers.Contains("Content-Length") && headers.ContentLength > MaxResponseBytes) return response;
-                var bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-                if (bytes.Length > MaxResponseBytes) return response;
+                ReadOnlyMemory<byte> bytes;
+                using (var buffer = new CaptureBuffer())
+                {
+                    await response.Content.CopyToAsync(buffer).ConfigureAwait(false);
+                    if (buffer.TooLarge) return response;
+                    bytes = buffer.GetBuffer().AsMemory(0, (int)buffer.Length);
+                }
 
                 using (var json = JsonDocument.Parse(bytes))
                 {
@@ -57,6 +60,25 @@ namespace Aikido.Zen.Core.Sinks
                 // Invalid telemetry must not affect the caller's response.
             }
             return response;
+        }
+
+        private sealed class CaptureBuffer : MemoryStream
+        {
+            public bool TooLarge { get; private set; }
+
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                if (TooLarge || count > MaxResponseBytes - Length)
+                {
+                    TooLarge = true;
+                    return;
+                }
+
+                // MemoryStream doubles capacity when growing, which can exceed the limit.
+                if (Capacity > MaxResponseBytes / 2 && Length + count > Capacity)
+                    Capacity = MaxResponseBytes;
+                base.Write(buffer, offset, count);
+            }
         }
 
         private static long Tokens(JsonElement usage, string name) =>

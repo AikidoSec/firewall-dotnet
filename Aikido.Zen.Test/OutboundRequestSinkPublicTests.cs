@@ -840,6 +840,29 @@ namespace Aikido.Zen.Test
             Assert.That(_agent.ConstructHeartbeat().Ai.Count(), Is.EqualTo(calls));
         }
 
+        [Test]
+        public async Task AiResponseSink_SkipsOversizedBufferedResponseWithoutCopyingIt()
+        {
+            const int size = 4 * 1024 * 1024;
+            using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.example/v1/responses");
+            OutboundRequestStateStore.SetHttpRequestState(request, new OutboundRequestState(request.RequestUri!, null!));
+            using var response = new HttpResponseMessage
+            {
+                Content = new StringContent("""{"model":"demo"}""".PadRight(size), Encoding.UTF8, "application/json")
+            };
+            response.Content.Headers.ContentLength = null;
+            await response.Content.LoadIntoBufferAsync();
+            var task = Task.FromResult(response);
+
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            AiResponseSink.OnBufferedResponse(request, HttpCompletionOption.ResponseContentRead, ref task);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            Assert.That(allocated, Is.LessThan(size));
+            Assert.That(await task, Is.SameAs(response));
+            Assert.That(_agent.ConstructHeartbeat().Ai, Is.Empty);
+        }
+
         [TestCase("POST", 200, "application/vnd.api+JSON", 1)]
         [TestCase("GET", 200, "application/json", 0)]
         [TestCase("POST", 400, "application/json", 0)]
