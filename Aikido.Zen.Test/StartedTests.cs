@@ -18,7 +18,8 @@ namespace Aikido.Zen.Test
                 "sidequest",
                 "request_count_exclusions",
                 "rate_limit_user_exclusions",
-                "packages"
+                "packages",
+                "wildcard_outbound_domains"
             }));
             Assert.That(started.GetProperty("agent").TryGetProperty("supportedFeatures", out _), Is.False);
             Assert.That(heartbeat.TryGetProperty("supportedFeatures", out _), Is.False);

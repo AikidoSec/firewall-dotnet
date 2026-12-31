@@ -26,11 +26,10 @@ namespace Aikido.Zen.Core.Models
         private List<EndpointConfig> _endpoints = new List<EndpointConfig>();
         private List<(string Key, Regex Pattern)> _userAgentDetails = new List<(string Key, Regex Pattern)>();
         private List<(string Key, IPRange List)> _monitoredIPAddresses = new List<(string Key, IPRange List)>();
-        private readonly ConcurrentDictionary<string, string> _domains = new ConcurrentDictionary<string, string>();
+        private volatile OutboundDomainRules _domains = new OutboundDomainRules();
         private readonly ConcurrentDictionary<string, string> _enabledFeatures = new ConcurrentDictionary<string, string>();
         private readonly object _endpointsLock = new object();
         private readonly object _monitoringLock = new object();
-        private volatile bool _blockNewOutgoingRequests;
         private volatile RequestCountExclusions _requestCountExclusions;
 
         public long ConfigLastUpdated { get; set; } = 0;
@@ -48,9 +47,8 @@ namespace Aikido.Zen.Core.Models
             _monitoredUserAgents = null;
             _userAgentDetails = new List<(string Key, Regex Pattern)>();
             _monitoredIPAddresses = new List<(string Key, IPRange List)>();
-            _domains.Clear();
+            _domains = new OutboundDomainRules();
             _enabledFeatures.Clear();
-            _blockNewOutgoingRequests = false;
             _requestCountExclusions = null;
             _blockList = new BlockList();
             HeartbeatIntervalInMS = 0;
@@ -315,46 +313,80 @@ namespace Aikido.Zen.Core.Models
             }
         }
 
+        private sealed class OutboundDomainRules
+        {
+            public bool BlockNew { get; set; }
+            public Dictionary<string, bool> Exact { get; } = new Dictionary<string, bool>();
+            public Dictionary<string, bool> Wildcards { get; } = new Dictionary<string, bool>();
+        }
+
         public void UpdateOutboundDomains(bool blockNewOutgoingRequests, IEnumerable<OutboundDomainConfig> domains)
         {
-            _domains.Clear();
-            _blockNewOutgoingRequests = blockNewOutgoingRequests;
+            var rules = new OutboundDomainRules { BlockNew = blockNewOutgoingRequests };
 
             foreach (var domain in domains ?? Enumerable.Empty<OutboundDomainConfig>())
             {
-                if (domain == null || string.IsNullOrWhiteSpace(domain.Hostname) || string.IsNullOrWhiteSpace(domain.Mode))
+                var mode = domain?.Mode?.Trim().ToLowerInvariant();
+                if (mode != "allow" && mode != "block")
                 {
                     continue;
                 }
 
-                var hostname = NormalizeOutboundHostname(domain.Hostname);
-                var mode = domain.Mode.Trim().ToLowerInvariant();
-
-                if (string.IsNullOrWhiteSpace(hostname) || (mode != "allow" && mode != "block"))
+                var hostname = domain.Hostname?.Trim() ?? string.Empty;
+                var wildcard = hostname.StartsWith("*.", StringComparison.Ordinal);
+                hostname = NormalizeOutboundHostname(wildcard ? hostname.Substring(2) : hostname);
+                if (string.IsNullOrEmpty(hostname) || hostname.Contains("*"))
                 {
                     continue;
                 }
 
-                _domains[hostname] = mode;
+                if (wildcard && (hostname.IndexOf('.') < 1 || Uri.CheckHostName(hostname) == UriHostNameType.Unknown))
+                {
+                    continue;
+                }
+
+                var entries = wildcard ? rules.Wildcards : rules.Exact;
+                entries[hostname] = mode == "block";
             }
+
+            _domains = rules;
         }
 
         public bool ShouldBlockOutgoingRequest(string hostname)
         {
-            var normalizedHostname = NormalizeOutboundHostname(hostname);
-            if (string.IsNullOrWhiteSpace(normalizedHostname))
+            if (string.IsNullOrWhiteSpace(hostname))
             {
                 return false;
             }
 
-            _domains.TryGetValue(normalizedHostname, out var mode);
-
-            if (_blockNewOutgoingRequests)
+            var rules = _domains;
+            if (rules.Exact.Count == 0 && rules.Wildcards.Count == 0)
             {
-                return mode != "allow";
+                return rules.BlockNew;
             }
 
-            return mode == "block";
+            hostname = NormalizeOutboundHostname(hostname.Trim());
+            if (rules.Exact.TryGetValue(hostname, out var block))
+            {
+                return block;
+            }
+
+            const int MaxDnsNameLength = 253;
+            if (rules.Wildcards.Count == 0 || hostname.Length > MaxDnsNameLength || hostname.Contains(".."))
+            {
+                return rules.BlockNew;
+            }
+
+            var lastDot = hostname.LastIndexOf('.');
+            for (var dot = hostname.IndexOf('.'); dot > 0 && dot < lastDot; dot = hostname.IndexOf('.', dot + 1))
+            {
+                if (rules.Wildcards.TryGetValue(hostname.Substring(dot + 1), out block))
+                {
+                    return block;
+                }
+            }
+
+            return rules.BlockNew;
         }
 
         private string NormalizeOutboundHostname(string hostname)
@@ -364,7 +396,7 @@ namespace Aikido.Zen.Core.Models
                 return null;
             }
 
-            var normalized = hostname.Trim().ToLowerInvariant();
+            var normalized = hostname.ToLowerInvariant();
             try
             {
                 normalized = _idnMapping.GetAscii(normalized).ToLowerInvariant();
@@ -374,7 +406,9 @@ namespace Aikido.Zen.Core.Models
                 // Keep the normalized value as-is for non-IDN-compatible hostnames.
             }
 
-            return normalized;
+            return normalized.EndsWith(".", StringComparison.Ordinal)
+                ? normalized.Substring(0, normalized.Length - 1)
+                : normalized;
         }
 
         /// <summary>
