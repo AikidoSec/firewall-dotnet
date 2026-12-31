@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -52,7 +53,7 @@ namespace Aikido.Zen.Core
         private AgentContext _context;
         private readonly SidequestService _sidequestService;
         private readonly AttackWaveDetector _attackWaveDetector;
-        internal RuntimeAssemblyTracker PackageTracker { get; }
+        private readonly RuntimeAssemblyTracker _packageTracker;
 
         // instance
         private static volatile Agent _instance;
@@ -119,7 +120,7 @@ namespace Aikido.Zen.Core
             _scheduledEvents = new ConcurrentDictionary<string, ScheduledItem>();
             _cancellationSource = new CancellationTokenSource();
             _context = new AgentContext();
-            PackageTracker = new RuntimeAssemblyTracker(this);
+            _packageTracker = new RuntimeAssemblyTracker(this);
             _sidequestService = new SidequestService(_api.Runtime, _context.Sidequest, _cancellationSource.Token);
             _attackWaveDetector = new AttackWaveDetector();
             _nextPeriodicConfigRefreshAt =
@@ -180,6 +181,8 @@ namespace Aikido.Zen.Core
             );
             LogHelper.InfoLog(Logger, startupMessage);
         }
+
+        internal void StartPackageTracking(Func<Assembly, Package> resolve) => _packageTracker.Start(resolve);
 
         /// <summary>
         /// Queues an event for processing and reporting to the Zen API.
@@ -281,7 +284,7 @@ namespace Aikido.Zen.Core
             {
                 // Cancel any pending operations
                 _cancellationSource.Cancel();
-                PackageTracker.Dispose();
+                _packageTracker.Dispose();
 
                 _sidequestService.Completion.Wait(TimeSpan.FromSeconds(30));
 
@@ -545,7 +548,7 @@ namespace Aikido.Zen.Core
                         }
                     }
 
-                    PackageTracker.ProcessPending();
+                    _packageTracker.ProcessPending();
                     await ProcessScheduledEvents();
                     // we rate limit ourselves to 10 requests per second to the Zen API
                     var (shouldContinue, newCurrentSecond, newRequestCount) = await HandleRateLimit(currentSecond, requestsThisSecond);

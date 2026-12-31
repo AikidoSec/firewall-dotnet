@@ -71,7 +71,7 @@ namespace Aikido.Zen.DotNetCore
                 }
 
                 EnvironmentHelper.ReportValues();
-                agent.PackageTracker.Start(new AssemblyToPackageMatcher().Resolve);
+                agent.StartPackageTracking(new AssemblyToPackageMatcher().Resolve);
             }
 
             CorePatcher.PatchSinks(GetContext);
