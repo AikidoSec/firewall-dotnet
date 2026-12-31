@@ -374,6 +374,7 @@ namespace Aikido.Zen.Test
         [TestCase("otherexample.com", true)]
         [TestCase("api.example.com.other.org", true)]
         [TestCase("blocked.example.com", true)]
+        [TestCase("internal.example.com", false)]
         [TestCase("jobs.internal.example.com", true)]
         [TestCase("api.internal.example.com", false)]
         [TestCase("API.INTERNAL.EXAMPLE.COM.", false)]
@@ -381,6 +382,7 @@ namespace Aikido.Zen.Test
         [TestCase("site.co.uk", false)]
         [TestCase("127.0.0.1", false)]
         [TestCase("api..example.com", true)]
+        [TestCase(".example.com", true)]
         public void ShouldBlockOutgoingRequest_PrefersExactThenMostSpecificWildcard(string hostname, bool blocked)
         {
             _config.UpdateOutboundDomains(true, new[]
@@ -422,6 +424,8 @@ namespace Aikido.Zen.Test
                 new OutboundDomainConfig { Hostname = "*.com", Mode = "block" },
                 new OutboundDomainConfig { Hostname = "*.com.", Mode = "block" },
                 new OutboundDomainConfig { Hostname = "*. example.com", Mode = "block" },
+                new OutboundDomainConfig { Hostname = ".example.com", Mode = "block" },
+                new OutboundDomainConfig { Hostname = "*.other.com", Mode = "block" },
                 new OutboundDomainConfig { Hostname = "api*.example.com", Mode = "block" },
                 new OutboundDomainConfig { Hostname = "*.*.example.com", Mode = "block" },
                 null,
@@ -429,6 +433,7 @@ namespace Aikido.Zen.Test
 
             // Assert
             Assert.That(_config.ShouldBlockOutgoingRequest("valid.example"), Is.True);
+            Assert.That(_config.ShouldBlockOutgoingRequest("api.other.com"), Is.True);
             Assert.That(_config.ShouldBlockOutgoingRequest("other.example"), Is.False);
             Assert.That(_config.ShouldBlockOutgoingRequest("example.com"), Is.False);
             Assert.That(_config.ShouldBlockOutgoingRequest("api1.example.com"), Is.False);

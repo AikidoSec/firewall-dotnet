@@ -326,16 +326,16 @@ namespace Aikido.Zen.Core.Models
 
             foreach (var domain in domains ?? Enumerable.Empty<OutboundDomainConfig>())
             {
-                if (domain == null || string.IsNullOrWhiteSpace(domain.Hostname) || string.IsNullOrWhiteSpace(domain.Mode))
+                var mode = domain?.Mode?.Trim().ToLowerInvariant();
+                if (mode != "allow" && mode != "block")
                 {
                     continue;
                 }
 
-                var hostname = domain.Hostname.Trim();
+                var hostname = domain.Hostname?.Trim() ?? string.Empty;
                 var wildcard = hostname.StartsWith("*.", StringComparison.Ordinal);
                 hostname = NormalizeOutboundHostname(wildcard ? hostname.Substring(2) : hostname);
-                var mode = domain.Mode.Trim().ToLowerInvariant();
-                if (string.IsNullOrEmpty(hostname) || hostname.Contains("*") || (mode != "allow" && mode != "block"))
+                if (string.IsNullOrEmpty(hostname) || hostname.Contains("*"))
                 {
                     continue;
                 }
@@ -377,7 +377,8 @@ namespace Aikido.Zen.Core.Models
                 return rules.BlockNew;
             }
 
-            for (var dot = hostname.IndexOf('.'); dot > 0; dot = hostname.IndexOf('.', dot + 1))
+            var lastDot = hostname.LastIndexOf('.');
+            for (var dot = hostname.IndexOf('.'); dot > 0 && dot < lastDot; dot = hostname.IndexOf('.', dot + 1))
             {
                 if (rules.Wildcards.TryGetValue(hostname.Substring(dot + 1), out block))
                 {
