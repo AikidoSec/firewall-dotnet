@@ -4,9 +4,16 @@ using Aikido.Zen.Core.Models;
 
 namespace Aikido.Zen.DotNetFramework
 {
-    internal static class AssemblyToPackageMatcher
+    internal class AssemblyToPackageMatcher
     {
-        internal static Package Resolve(Assembly assembly, Type applicationType)
+        private readonly Type _applicationType;
+
+        internal AssemblyToPackageMatcher(Type applicationType)
+        {
+            _applicationType = applicationType;
+        }
+
+        internal Package Resolve(Assembly assembly)
         {
             if (assembly.GlobalAssemblyCache || string.IsNullOrEmpty(assembly.Location) ||
                 assembly == typeof(Package).Assembly)
@@ -15,7 +22,7 @@ namespace Aikido.Zen.DotNetFramework
             }
 
             // ASP.NET can generate a Global.asax subclass in a different assembly from the application.
-            for (var type = applicationType; type != null; type = type.BaseType)
+            for (var type = _applicationType; type != null; type = type.BaseType)
             {
                 if (assembly == type.Assembly) return null;
             }

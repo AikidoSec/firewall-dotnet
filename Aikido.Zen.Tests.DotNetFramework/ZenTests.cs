@@ -24,7 +24,7 @@ namespace Aikido.Zen.Tests.DotNetFramework
             using (var agent = new Agent(api))
             using (var tracker = new RuntimeAssemblyTracker(agent))
             {
-                tracker.Start(assembly => AssemblyToPackageMatcher.Resolve(assembly, typeof(ZenTests)));
+                tracker.Start(new AssemblyToPackageMatcher(typeof(ZenTests)).Resolve);
                 tracker.ProcessPending();
                 var packages = agent.ConstructHeartbeat().Packages;
 
@@ -40,7 +40,8 @@ namespace Aikido.Zen.Tests.DotNetFramework
         public void PackageTracking_UsesAssemblyVersionWhenInformationalVersionIsMissing()
         {
             var assembly = typeof(Microsoft.Web.Infrastructure.DynamicModuleHelper.DynamicModuleUtility).Assembly;
-            var package = AssemblyToPackageMatcher.Resolve(assembly, typeof(ZenTests));
+            var matcher = new AssemblyToPackageMatcher(typeof(ZenTests));
+            var package = matcher.Resolve(assembly);
 
             Assert.That(package.Name, Is.EqualTo("Microsoft.Web.Infrastructure"));
             Assert.That(package.Version, Is.EqualTo("1.0.0"));
@@ -49,8 +50,10 @@ namespace Aikido.Zen.Tests.DotNetFramework
         [Test]
         public void PackageTracking_SkipsSystemAndApplicationAssemblies()
         {
-            Assert.That(AssemblyToPackageMatcher.Resolve(typeof(object).Assembly, typeof(ZenTests)), Is.Null);
-            Assert.That(AssemblyToPackageMatcher.Resolve(typeof(ZenTests).Assembly, typeof(ZenTests)), Is.Null);
+            var matcher = new AssemblyToPackageMatcher(typeof(ZenTests));
+
+            Assert.That(matcher.Resolve(typeof(object).Assembly), Is.Null);
+            Assert.That(matcher.Resolve(typeof(ZenTests).Assembly), Is.Null);
         }
 
         [TestCase("true")]
