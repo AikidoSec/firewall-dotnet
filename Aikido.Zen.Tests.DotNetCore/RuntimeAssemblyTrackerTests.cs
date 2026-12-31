@@ -28,10 +28,40 @@ namespace Aikido.Zen.Tests.DotNetCore
             _testAssembly = Assembly.GetExecutingAssembly();
             _testFileVersionInfo = FileVersionInfo.GetVersionInfo(_testAssembly.Location);
             
-            _tracker = new RuntimeAssemblyTracker(
-                _mockAgent.Object,
-                _mockDependencyContext.Object,
-                _mockFileVersionInfo.Object);
+            var matcher = new AssemblyToPackageMatcher(_mockDependencyContext.Object, _mockFileVersionInfo.Object);
+            _tracker = new RuntimeAssemblyTracker(_mockAgent.Object);
+            _tracker.Start(matcher.Resolve);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _tracker.Dispose();
+        }
+
+        [Test]
+        public void ProcessPending_TracksLaterLoadsUntilDisposed()
+        {
+            var seen = new HashSet<Assembly>();
+            using var tracker = new RuntimeAssemblyTracker(_mockAgent.Object);
+            tracker.Start(assembly =>
+            {
+                seen.Add(assembly);
+                return null;
+            });
+            tracker.ProcessPending();
+            Assert.That(seen, Does.Contain(_testAssembly));
+
+            var bytes = File.ReadAllBytes(_testAssembly.Location);
+            var loaded = Assembly.Load(bytes);
+            Assert.That(seen, Does.Not.Contain(loaded));
+            tracker.ProcessPending();
+            Assert.That(seen, Does.Contain(loaded));
+
+            tracker.Dispose();
+            var afterDispose = Assembly.Load(bytes);
+            tracker.ProcessPending();
+            Assert.That(seen, Does.Not.Contain(afterDispose));
         }
 
         [Test]

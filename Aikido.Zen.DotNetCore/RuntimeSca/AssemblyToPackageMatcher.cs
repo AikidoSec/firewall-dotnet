@@ -1,3 +1,4 @@
+using Aikido.Zen.Core.Models;
 using Microsoft.Extensions.DependencyModel;
 using System.Diagnostics;
 using System.Reflection;
@@ -9,6 +10,10 @@ namespace Aikido.Zen.DotNetCore.RuntimeSca
         private readonly IDependencyContextProvider _dependencyContextProvider;
         private readonly IFileVersionInfoProvider _fileVersionInfoProvider;
 
+        internal AssemblyToPackageMatcher() : this(new DependencyContextProvider(), new FileVersionInfoProvider())
+        {
+        }
+
         internal AssemblyToPackageMatcher(
             IDependencyContextProvider dependencyContextProvider,
             IFileVersionInfoProvider fileVersionInfoProvider)
@@ -17,7 +22,7 @@ namespace Aikido.Zen.DotNetCore.RuntimeSca
             _fileVersionInfoProvider = fileVersionInfoProvider;
         }
 
-        internal RuntimeLibrary FindLibraryForAssembly(Assembly assembly)
+        internal Package Resolve(Assembly assembly)
         {
             if (string.IsNullOrEmpty(assembly?.Location))
             {
@@ -28,9 +33,11 @@ namespace Aikido.Zen.DotNetCore.RuntimeSca
             var assemblyVersion = assembly.GetName()?.Version?.ToString();
             var fileVersion = GetFileVersion(assembly.Location);
 
-            return _dependencyContextProvider
+            var match = _dependencyContextProvider
                 .GetRuntimeLibraries()
                 .FirstOrDefault(library => IsMatchingAssembly(library, assemblyFileName, assemblyVersion, fileVersion));
+
+            return match?.Type == "package" ? new Package { Name = match.Name, Version = match.Version } : null;
         }
 
         private bool IsMatchingAssembly(
@@ -86,6 +93,16 @@ namespace Aikido.Zen.DotNetCore.RuntimeSca
             // This is part of the {application}.deps.json file though.
             // So we need it to match the correct assembly with the correct package.
             return $"{fileVersionInfo.FileMajorPart}.{fileVersionInfo.FileMinorPart}.{fileVersionInfo.FileBuildPart}.{fileVersionInfo.FilePrivatePart}";
+        }
+
+        private class DependencyContextProvider : IDependencyContextProvider
+        {
+            public IEnumerable<RuntimeLibrary> GetRuntimeLibraries() => DependencyContext.Default?.RuntimeLibraries ?? Enumerable.Empty<RuntimeLibrary>();
+        }
+
+        private class FileVersionInfoProvider : IFileVersionInfoProvider
+        {
+            public FileVersionInfo GetVersionInfo(string fileName) => FileVersionInfo.GetVersionInfo(fileName);
         }
     }
 }

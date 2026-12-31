@@ -8,6 +8,7 @@ using Aikido.Zen.Core;
 using Aikido.Zen.Core.Api;
 using Aikido.Zen.Core.Models;
 using Aikido.Zen.Core.Models.Events;
+using Aikido.Zen.DotNetFramework;
 using Moq;
 using NUnit.Framework;
 using FrameworkZen = Aikido.Zen.DotNetFramework.Zen;
@@ -16,6 +17,45 @@ namespace Aikido.Zen.Tests.DotNetFramework
 {
     public class ZenTests
     {
+        [Test]
+        public void PackageTracking_ReportsLoadedAssembliesOnce()
+        {
+            var api = new ZenApi(new Mock<IReportingAPIClient>().Object, new Mock<IRuntimeAPIClient>().Object);
+            using (var agent = new Agent(api))
+            using (var tracker = new RuntimeAssemblyTracker(agent))
+            {
+                tracker.Start(new AssemblyToPackageMatcher(typeof(ZenTests)).Resolve);
+                tracker.ProcessPending();
+                var packages = agent.ConstructHeartbeat().Packages;
+
+                Assert.That(packages.Single(p => p.Name == "nunit.framework").Version, Is.EqualTo("4.3.2"));
+                Assert.That(packages.Single(p => p.Name == "Castle.Core").Version, Is.EqualTo("5.1.1"));
+
+                tracker.ProcessPending();
+                Assert.That(agent.ConstructHeartbeat().Packages.Any(p => p.Name == "Castle.Core"), Is.False);
+            }
+        }
+
+        [Test]
+        public void PackageTracking_UsesAssemblyVersionWhenInformationalVersionIsMissing()
+        {
+            var assembly = typeof(Microsoft.Web.Infrastructure.DynamicModuleHelper.DynamicModuleUtility).Assembly;
+            var matcher = new AssemblyToPackageMatcher(typeof(ZenTests));
+            var package = matcher.Resolve(assembly);
+
+            Assert.That(package.Name, Is.EqualTo("Microsoft.Web.Infrastructure"));
+            Assert.That(package.Version, Is.EqualTo("1.0.0"));
+        }
+
+        [Test]
+        public void PackageTracking_SkipsSystemAndApplicationAssemblies()
+        {
+            var matcher = new AssemblyToPackageMatcher(typeof(ZenTests));
+
+            Assert.That(matcher.Resolve(typeof(object).Assembly), Is.Null);
+            Assert.That(matcher.Resolve(typeof(ZenTests).Assembly), Is.Null);
+        }
+
         [TestCase("true")]
         [TestCase("TRUE")]
         [TestCase("TrUe")]

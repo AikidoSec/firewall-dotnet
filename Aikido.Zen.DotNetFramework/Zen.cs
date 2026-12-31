@@ -55,7 +55,13 @@ namespace Aikido.Zen.DotNetFramework
             }
             // making sure the http modules are installed
             CheckModules();
-            Agent.Instance.Start();
+            var agent = Agent.Instance;
+            agent.Start();
+            if (!string.IsNullOrEmpty(EnvironmentHelper.Token))
+            {
+                var applicationType = HttpContext.Current.ApplicationInstance.GetType();
+                agent.StartPackageTracking(new AssemblyToPackageMatcher(applicationType).Resolve);
+            }
             EnvironmentHelper.ReportValues();
         }
 
