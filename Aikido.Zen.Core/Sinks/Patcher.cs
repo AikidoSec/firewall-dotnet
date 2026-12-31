@@ -43,6 +43,11 @@ namespace Aikido.Zen.Core.Sinks
                     PatchCatalog(catalog);
                 }
 
+                if (EnvironmentHelper.AiNetworkCaptureEnabled)
+                {
+                    PatchCatalog(typeof(AiResponseSink));
+                }
+
                 _sinksPatched = true;
             }
         }

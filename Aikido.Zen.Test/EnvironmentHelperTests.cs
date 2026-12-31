@@ -40,7 +40,7 @@ namespace Aikido.Zen.Test.Helpers
             var variableNames = new[]
             {
                 "AIKIDO_BLOCK", "AIKIDO_DEBUG", "AIKIDO_DISABLE", "AIKIDO_BLOCK_INVALID_SQL",
-                "AIKIDO_DISABLE_ENDPOINT_ROUTING_CHECK", "AIKIDO_FEATURE_SSE"
+                "AIKIDO_DISABLE_ENDPOINT_ROUTING_CHECK", "AIKIDO_FEATURE_SSE", "AIKIDO_FEATURE_AI_NETWORK_CAPTURE"
             };
             var originalValues = variableNames.ToDictionary(name => name, Environment.GetEnvironmentVariable);
             try
@@ -58,6 +58,7 @@ namespace Aikido.Zen.Test.Helpers
                     Assert.That(EnvironmentHelper.BlockInvalidSql, Is.EqualTo(expected));
                     Assert.That(EnvironmentHelper.DisableEndpointRoutingCheck, Is.EqualTo(expected));
                     Assert.That(EnvironmentHelper.RealtimeConfigUpdatesEnabled, Is.EqualTo(expected));
+                    Assert.That(EnvironmentHelper.AiNetworkCaptureEnabled, Is.EqualTo(expected));
                 });
             }
             finally

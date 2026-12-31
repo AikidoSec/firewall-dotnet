@@ -68,6 +68,11 @@ namespace Aikido.Zen.Core.Helpers
         internal static bool RealtimeConfigUpdatesEnabled => GetBoolFromString(Environment.GetEnvironmentVariable("AIKIDO_FEATURE_SSE"), acceptNumeric: true);
 
         /// <summary>
+        /// Enables AI usage capture for buffered HttpClient responses. Defaults to false.
+        /// </summary>
+        internal static bool AiNetworkCaptureEnabled => GetBoolFromString(Environment.GetEnvironmentVariable("AIKIDO_FEATURE_AI_NETWORK_CAPTURE"), acceptNumeric: true);
+
+        /// <summary>
         /// Accepts "true", "yes", "y", and "on" case-insensitively and ignoring surrounding whitespace.
         /// Also accepts "1" when <paramref name="acceptNumeric"/> is enabled.
         /// Uses <paramref name="defaultValue"/> for missing or empty values; all other values return false.
