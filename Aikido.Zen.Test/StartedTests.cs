@@ -15,6 +15,7 @@ namespace Aikido.Zen.Test
 
             Assert.That(started.GetProperty("supportedFeatures").Deserialize<string[]>(), Is.EquivalentTo(new[]
             {
+                "sidequest",
                 "request_count_exclusions",
                 "rate_limit_user_exclusions",
                 "packages"

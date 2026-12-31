@@ -12,6 +12,7 @@ namespace Aikido.Zen.Core.Models.Events
 
         public string[] SupportedFeatures => new[]
         {
+            "sidequest",
             "request_count_exclusions",
             "rate_limit_user_exclusions",
             "packages"
