@@ -1,5 +1,4 @@
 using Aikido.Zen.Core.Helpers;
-using System;
 
 namespace Aikido.Zen.Core.Models.Events
 {
@@ -10,6 +9,13 @@ namespace Aikido.Zen.Core.Models.Events
         public string Type => EventType;
         public AgentInfo Agent { get; set; }
         public long Time => DateTimeHelper.UTCNowUnixMilliseconds();
+
+        public string[] SupportedFeatures => new[]
+        {
+            "request_count_exclusions",
+            "rate_limit_user_exclusions",
+            "packages"
+        };
 
         public static Started Create() {
             return new Started
